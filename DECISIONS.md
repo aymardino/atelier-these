@@ -1,0 +1,13 @@
+# Décisions
+
+| N° | Décision | Raison | Ce qu'on accepte en échange |
+| --- | --- | --- | --- |
+| B1 | Deux dépôts : le code est public, les données sont privées | GitHub Pages est gratuit pour un dépôt public, et une page Pages est visible de tous. Rien de personnel ne doit donc s'y trouver | Un jeton à créer par appareil |
+| B2 | Les données sont un fichier JSON dans le dépôt privé, pas une base de données | Rien à payer ni à surveiller, chaque enregistrement est un commit, donc on peut revenir en arrière | Synchronisation toutes les 20 secondes au mieux, pas en direct |
+| B3 | L'app refuse un dépôt public | Une erreur de réglage exposerait les notes | Aucun |
+| B4 | L'appareil d'abord, GitHub ensuite | L'app marche dans le train | Deux appareils peuvent modifier la même fiche : la plus récente gagne |
+| B5 | JavaScript sans framework ni compilation | Chaque ligne se lit et se modifie sans outil. Forge utilise React ; ici le but est aussi de comprendre le code | Un peu plus de code écrit à la main |
+| B6 | L'agent de veille est un script Python sans IA | Gratuit, reproductible, et la raison de chaque proposition est visible | Il ne comprend pas le sens, il compte des mots |
+| B7 | L'agent tourne chez GitHub chaque lundi, dans le dépôt privé | Pas d'ordinateur à laisser allumé | Les mots clés sont à ajuster à la main |
+| B8 | La veille est séparée de la revue systématique | Les 19 requêtes Scopus sont gelées. Un ajout venu de la veille se déclare « autre source » dans PRISMA | Une déclaration de plus à ne pas oublier |
+| B9 | Aucune IA dans l'app | Le but est de refaire par soi-même | La recherche de cours par Claude n'existe que dans la version hébergée par Claude |

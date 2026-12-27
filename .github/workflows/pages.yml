@@ -1,0 +1,50 @@
+name: Mettre l'app en ligne
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test tests/fusion.test.mjs
+      - run: for f in app.js stockage.js fusion.js sw.js; do node --check $f; done
+      - name: Pages est-il activé ?
+        id: pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh api "repos/$GITHUB_REPOSITORY/pages" --silent 2>/dev/null; then echo "pret=oui" >> "$GITHUB_OUTPUT"
+          else echo "::notice::Active Pages (Settings, Pages, Source : GitHub Actions), puis relance ce workflow."; fi
+    outputs:
+      pages: ${{ steps.pages.outputs.pret }}
+  publier:
+    needs: tests
+    if: needs.tests.outputs.pages == 'oui'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploiement.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: mkdir site && cp -r *.html *.css *.js *.webmanifest fonts icones site/
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deploiement
+        uses: actions/deploy-pages@v4

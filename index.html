@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Atelier de thèse</title>
+<meta name="description" content="Formations, quiz, lectures et suivi personnel. Les données restent dans un dépôt privé.">
+<meta name="robots" content="noindex">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self' https://api.github.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="theme-color" content="#bde5e1" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#123a3d" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icones/icone.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icones/icone-180.png">
+<link rel="stylesheet" href="polices.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="tete">
+  <nav aria-label="Pages"><a href="#semaine">Cette semaine</a><a href="#programme">Mes formations</a><a href="#revision">Révision</a><a href="#lectures">Lectures</a><a href="#cours">Cours</a><a href="#journal">Journal</a></nav>
+  <span id="etat" role="status"></span>
+  <button id="chrono" type="button">Lancer le chrono</button>
+</header>
+<div id="avis" role="alert"></div>
+<main id="vue" tabindex="-1" style="outline:0"><section class="bande champ"><div class="pile"><h1>Atelier de thèse</h1><p>Chargement de ta progression…</p></div></section></main>
+<script type="module" src="stockage.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>
