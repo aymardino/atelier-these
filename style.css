@@ -34,7 +34,7 @@ textarea{min-height:130px;resize:vertical}label{display:block;font-weight:600;fo
 .tete nav{display:flex;gap:2px;overflow-x:auto;flex:1 1 320px;scrollbar-width:none}
 .tete nav a{flex:none;padding:11px 12px;min-height:46px;text-decoration:none;font-weight:500;font-size:16px;color:var(--doux);border-radius:10px}
 .tete nav a:hover{color:var(--encre)}.tete nav a[aria-current]{color:var(--bleu);font-weight:600;background:var(--bleu-pale)}
-#look{width:auto;min-height:40px;padding:6px 10px;border-color:var(--trait);font-size:15px}
+#look,#langue{width:auto;min-height:40px;padding:6px 10px;border-color:var(--trait);font-size:15px}
 #chrono{min-height:40px;padding:8px 14px;min-width:134px;font-size:15px;font-variant-numeric:tabular-nums}#chrono.actif{background:var(--bleu);color:var(--sur-bleu)}
 #etat{font-size:14px;color:var(--doux)}
 #avis{display:none;background:var(--faux-pale);color:var(--encre);padding:11px max(4vw,16px);font-weight:500;border-bottom:1px solid var(--faux)}

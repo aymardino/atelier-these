@@ -1,12 +1,13 @@
 /* Atelier de thèse : l'affichage et les actions. Les données viennent de stockage.js (app) ou de Claude (artifact). */
 {
 const $=i=>document.getElementById(i),vue=$("vue");
+const {tr,traduis}=window.Langue;
 const esc=t=>String(t??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const lien=u=>/^https:\/\//.test(u||"")?esc(u):"";
 const jour=(d=new Date())=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
 const plus=(n,b=new Date())=>{const d=new Date(b.getFullYear(),b.getMonth(),b.getDate()+n);return jour(d)};
 const deJour=s=>{const[a,m,j]=String(s).split("-").map(Number);return new Date(a,m-1,j)};
-const beau=s=>/^\d{4}-\d\d-\d\d$/.test(s||"")?deJour(s).toLocaleDateString("fr-FR",{day:"numeric",month:"long",year:"numeric"}):"";
+const beau=s=>/^\d{4}-\d\d-\d\d$/.test(s||"")?deJour(s).toLocaleDateString(window.Langue.pays,{day:"numeric",month:"long",year:"numeric"}):"";
 const hm=m=>{m=Math.round(m);return m<60?m+" min":Math.floor(m/60)+" h"+(m%60?" "+String(m%60).padStart(2,"0"):"")};
 const lundi=(d=new Date())=>new Date(d.getFullYear(),d.getMonth(),d.getDate()-(d.getDay()+6)%7);
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
@@ -15,7 +16,18 @@ const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const COLS=["seances","cartes","temps","ressources","suivi","certificats","ia","formations","reglages","lectures","veille"];
 const S={};COLS.forEach(c=>S[c]={});
 let db=null,pret=false,sansBase=false;const file={};
-const formations=()=>[...window.MODULES,...Object.entries(S.formations).map(([id,f])=>({...f,id,perso:true,court:f.court||f.nom,seances:Array.isArray(f.seances)?f.seances:[]})).sort((a,b)=>(a.cree||"").localeCompare(b.cree||""))];
+/* Le français est l'original. L'anglais le recouvre champ par champ ; les identifiants ne changent pas, donc la progression non plus. */
+let sources=[],courant=null;
+function contenu(){const cle=[window.MODULES,window.LECTURES,window.ANGLAIS,window.Langue.code];if(courant&&cle.every((x,i)=>x===sources[i]))return courant;sources=cle;
+  const fr={modules:window.MODULES,ressources:window.RESSOURCES,idees:window.IDEES,livres:window.LECTURES?.livres||[],articles:window.LECTURES?.articles||[]},A=window.ANGLAIS;
+  if(window.Langue.code!=="en"||!A)return courant=fr;
+  const mots=x=>{const y={...x};for(const k of["certif","quand","format","volet"])if(A.mots[y[k]])y[k]=A.mots[y[k]];
+    for(const k of["auteurs","par"])if(y[k])y[k]=y[k].replace(/ et (?=[A-ZÀ-Ý])/g," and ").replace(", sur FUN",", on FUN");
+    y.titre=y.titre.replace(/, (\d)e édition/,(_,n)=>", "+n+(n==="2"?"nd":n==="3"?"rd":"th")+" edition").replace(/, édition (\d+)/,", $1 edition");return y};
+  return courant={modules:fr.modules.map(m=>({...m,...A.modules[m.id],seances:m.seances.map(s=>{const a=A.seances[s.id];return a?{...s,...a,quiz:a.quiz.length===s.quiz.length?a.quiz:s.quiz,cours:s.cours.map((c,i)=>Array.isArray(c)?[c[0],a.cours[i]||c[1],...c.slice(2)]:c)}:s})})),
+    ressources:fr.ressources.map(x=>mots({...x,...A.ressources[x.id]})),idees:fr.idees.map((x,i)=>A.idees[i]||x),
+    livres:fr.livres.map(x=>mots({...x,...A.lectures[x.id]})),articles:fr.articles.map(x=>mots({...x,...A.lectures[x.id]}))}}
+const formations=()=>[...contenu().modules,...Object.entries(S.formations).map(([id,f])=>({...f,id,perso:true,court:f.court||f.nom,seances:Array.isArray(f.seances)?f.seances:[]})).sort((a,b)=>(a.cree||"").localeCompare(b.cree||""))];
 const toutes=()=>formations().flatMap(m=>m.seances.map(s=>({...s,m})));
 const trouve=id=>toutes().find(s=>s.id===id);
 const duree=s=>s.minExo?45+(s.cours||[]).reduce((a,c)=>a+(Number(c[2])||0),0)+s.minExo:Number(s.min)||0;
@@ -24,12 +36,12 @@ const objectif=()=>Number(reg().objectif)||210;
 const fini=id=>!!S.seances[id]?.fini;
 const prochaine=()=>{const p=reg().prochaine;const l=toutes();return l.find(s=>s.id===p&&!fini(p))||l.find(s=>!fini(s.id))};
 /* Livres et articles : ceux du programme, plus ceux ajoutés à la main ou gardés parmi les trouvailles. */
-const lectures=genre=>[...(window.LECTURES?.[genre==="livre"?"livres":"articles"]||[]),...Object.entries(S.lectures).filter(([,x])=>x.genre===genre).map(([id,x])=>({...x,id,perso:true}))];
+const lectures=genre=>[...contenu()[genre==="livre"?"livres":"articles"],...Object.entries(S.lectures).filter(([,x])=>x.genre===genre).map(([id,x])=>({...x,id,perso:true}))];
 const etatLu=id=>S.suivi[id]?.etat||"";
-const ressources=()=>[...window.RESSOURCES,...Object.entries(S.ressources).map(([id,r])=>({...r,id,perso:true}))];
+const ressources=()=>[...contenu().ressources,...Object.entries(S.ressources).map(([id,r])=>({...r,id,perso:true}))];
 
-function etat(t){$("etat").textContent=t}
-function avis(t){$("avis").textContent=t||"";$("avis").style.display=t?"block":"none"}
+function etat(t){$("etat").textContent=tr(t)}
+function avis(t){$("avis").textContent=tr(t||"");$("avis").style.display=t?"block":"none"}
 async function ecrire(col,id,data){           // data null = supprimer. Une écriture à la fois par document.
   if(!pret)return false;
   if(data)S[col][id]=data;else delete S[col][id];
@@ -86,7 +98,7 @@ function pProgramme(){const cur=prochaine()?.id,te=S.reglages.test?.res||{};
   ${m.perso?`<form class="rang" data-f="ajSeance" data-v="${esc(m.id)}" style="margin-top:12px"><input id="aj-${esc(m.id)}" aria-label="Titre de la nouvelle séance" placeholder="Titre d'une nouvelle séance" style="flex:1 1 220px;width:auto" required><button>Ajouter la séance</button></form>`:""}</div></div>`}).join("")}</div></section>
   <section class="bande bas" id="nouvelle"><div class="pile"><h2>Créer une formation</h2><p>Donne-lui un nom et une séance par ligne. Tu pourras écrire tes notes dans chacune. Pour une formation complète, avec fiches, exercices et quiz, demande-la à Claude dans ton projet : il l'ajoutera ici.</p>
   <form class="form" data-f="formation"><label>Nom<input id="f-nom" required maxlength="80"></label><label>But<input id="f-but" maxlength="160"></label><label class="plein">Séances, une par ligne<textarea id="f-seances" required></textarea></label><div class="plein"><button class="fort">Créer la formation</button></div></form>
-  <h3>Des idées pour la suite de la thèse</h3><div class="rang">${window.IDEES.map((x,i)=>`<button type="button" data-a="idee" data-v="${i}">${esc(x.nom)}</button>`).join("")}</div></div></section>`}
+  <h3>Des idées pour la suite de la thèse</h3><div class="rang">${contenu().idees.map((x,i)=>`<button type="button" data-a="idee" data-v="${i}">${esc(x.nom)}</button>`).join("")}</div></div></section>`}
 
 /* ---------- questions : toujours une à la fois ---------- */
 const vus={};  // correction affichée, réponses, position : le temps de la visite
@@ -139,10 +151,10 @@ function pRevision(){if(!paquet&&pret)paquet=dues().slice(0,20).map(x=>x.s.id+"-
    <div class="rang">${dues().length&&p.length?`<button type="button" class="fort" data-a="encore">Continuer avec ${dues().length} autre${dues().length>1?"s":""}</button>`:""}<a class="bouton ${dues().length&&p.length?"":"fort"}" href="${prochaine()?"#s-"+esc(prochaine().id):"#programme"}">Ouvrir ma prochaine séance</a></div>`;
   return p.length?`<section class="bande etroit"><div class="corps"><h1>Révision</h1>${serie("revision",p,bilan)}</div></section>`:`<section class="bande champ etroit"><div class="pile"><h1>Rien à revoir aujourd'hui</h1>${bilan}</div></section>`}
 let test=null;
-const questionsTest=()=>window.MODULES.filter(m=>m.id!=="rm").flatMap(m=>m.seances.map(s=>({m,s,q:s.quiz[0]})));
+const questionsTest=()=>contenu().modules.filter(m=>m.id!=="rm").flatMap(m=>m.seances.map(s=>({m,s,q:s.quiz[0]})));
 const testEnCours=()=>test||S.reglages.testEnCours?.rep||null;
 function pTest(){const T=questionsTest(),te=S.reglages.test,rep=testEnCours();
-  if(!rep&&te){const base=window.MODULES.filter(m=>m.id!=="rm"),ok=Object.values(te.res||{}).filter(Boolean).length;return `<section class="bande champ"><div class="pile"><h1>${ok} sur ${Object.keys(te.res||{}).length} : voilà d'où tu pars</h1><p>Test du ${esc(beau(te.date))}. Une seule question par séance : c'est une boussole, pas une note. Même « à survoler », garde l'exercice.</p><div><button type="button" data-a="refaire">Refaire le test</button></div></div></section>
+  if(!rep&&te){const base=contenu().modules.filter(m=>m.id!=="rm"),ok=Object.values(te.res||{}).filter(Boolean).length;return `<section class="bande champ"><div class="pile"><h1>${ok} sur ${Object.keys(te.res||{}).length} : voilà d'où tu pars</h1><p>Test du ${esc(beau(te.date))}. Une seule question par séance : c'est une boussole, pas une note. Même « à survoler », garde l'exercice.</p><div><button type="button" data-a="refaire">Refaire le test</button></div></div></section>
    <section class="bande"><div>${base.map(m=>{const o=m.seances.filter(s=>te.res?.[s.id]).length;return `<div class="formation"><div class="pile" style="gap:8px;align-content:start"><h2>${esc(m.nom)}</h2><div class="jauge" role="img" aria-label="${o} sur ${m.seances.length}"><i style="width:${100*o/m.seances.length}%"></i></div><p class="petit">${o} sur ${m.seances.length}</p></div><ul class="liste">${m.seances.map(s=>`<li><a href="#s-${esc(s.id)}">${esc(s.titre)}</a><span class="petit">${te.res?.[s.id]?"à survoler":"à reprendre"}</span></li>`).join("")}</ul></div>`}).join("")}</div></section>`}
   const R=rep||{},n=Object.keys(R).length,libre=T.findIndex(x=>R[x.s.id]==null),i=vus["i:test"]??(libre<0?T.length:libre),x=T[i];
   if(!n&&vus["i:test"]==null)return `<section class="bande champ etroit"><div class="pile"><h1>Test de départ</h1><p>${T.length} questions, une à la fois, sans rien chercher. Compte vingt minutes. Tu peux t'arrêter et reprendre plus tard.</p><p>« Je ne sais plus » est une bonne réponse : elle dit au programme où t'aider. Les corrigés viendront avec les séances.</p><div><button type="button" class="fort" data-a="allerTest" data-i="0" ${pret?"":"disabled"}>Commencer</button></div></div></section>`;
@@ -179,7 +191,7 @@ function ouTrouver(b){const v=window.BIBLIOTHEQUES?.livres?.[b.isbn],pres=v?v.pr
 function pLectures(){const g=F.l||"livre",n=nouvelles(),ok=x=>!F.lm||x.module===F.lm;
   const onglet=(v,t)=>`<button type="button" data-a="onglet" data-v="${v}" aria-pressed="${g===v}">${t}</button>`;
   const L=lectures(g).filter(ok),nom=m=>formations().find(x=>x.id===m)?.nom||"";
-  const corps=g==="veille"?(n.length?n.filter(ok).map(t=>`<article class="livre"><div class="pile" style="gap:6px;align-content:start"><h3><a href="${lien(t.url)}" target="_blank" rel="noopener">${esc(t.titre)}</a></h3><p class="petit">${esc([t.genre==="livre"?"Livre":"",t.auteurs,t.revue,beau(t.date)].filter(Boolean).join(", "))}</p><p class="petit">Proposé pour : ${esc((t.raisons||[]).join(", "))}</p>${t.resume?`<details><summary>Résumé</summary><p>${esc(t.resume)}</p></details>`:""}</div><div class="pile" style="gap:8px;align-content:start"><p><b>${esc(t.theme)}</b></p>${lien(t.libre)?`<p><a href="${lien(t.libre)}" target="_blank" rel="noopener">Texte en accès libre</a></p>`:""}<button type="button" data-a="garderLecture" data-v="${esc(t.id)}">Garder</button><button type="button" class="lien" data-a="ecarter" data-v="${esc(t.id)}">Écarter</button></div></article>`).join(""):`<p>Aucune nouvelle proposition. L'agent passe chaque lundi matin.</p>`)
+  const corps=g==="veille"?(n.length?n.filter(ok).map(t=>`<article class="livre"><div class="pile" style="gap:6px;align-content:start"><h3><a href="${lien(t.url)}" target="_blank" rel="noopener">${esc(t.titre)}</a></h3><p class="petit">${esc([t.genre==="livre"?"Livre":"",t.auteurs,t.revue,beau(t.date)].filter(Boolean).join(", "))}</p><p class="petit">Proposé pour : ${esc((window.Langue.code==="en"?(t.raisons||[]).map(x=>x.replace("(titre)","(title)")):t.raisons||[]).join(", "))}</p>${t.resume?`<details><summary>Résumé</summary><p>${esc(t.resume)}</p></details>`:""}</div><div class="pile" style="gap:8px;align-content:start"><p><b>${esc(t.theme)}</b></p>${lien(t.libre)?`<p><a href="${lien(t.libre)}" target="_blank" rel="noopener">Texte en accès libre</a></p>`:""}<button type="button" data-a="garderLecture" data-v="${esc(t.id)}">Garder</button><button type="button" class="lien" data-a="ecarter" data-v="${esc(t.id)}">Écarter</button></div></article>`).join(""):`<p>Aucune nouvelle proposition. L'agent passe chaque lundi matin.</p>`)
   :g==="livre"?L.map(b=>`<article class="livre"><div class="pile" style="gap:6px;align-content:start"><h3>${esc(b.titre)}</h3><p class="petit">${esc([b.auteurs,b.annee,LANGUES[b.langue]].filter(Boolean).join(", "))}</p><p>${esc(b.pourquoi)}</p>${maNote(b.id)}</div><div class="pile" style="gap:8px;align-content:start">${ouTrouver(b)}<p class="petit">${esc(b.quand||nom(b.module))}</p>${champs(b.id,[["","À lire"],["emprunte","Emprunté"],["cours","En cours"],["fini","Lu"]])}${etatLu(b.id)==="emprunte"?`<label>À rendre le<input type="date" id="re-${esc(b.id)}" data-c="retour" data-v="${esc(b.id)}" value="${esc(S.suivi[b.id].retour)}"></label>`:""}${b.perso?`<div><button class="lien" type="button" data-a="sup" data-c="lectures" data-v="${esc(b.id)}">Retirer</button></div>`:""}</div></article>`).join("")
   :L.map(a=>`<article class="livre"><div class="pile" style="gap:6px;align-content:start"><h3>${lien(a.url)?`<a href="${lien(a.url)}" target="_blank" rel="noopener">${esc(a.titre)}</a>`:esc(a.titre)}</h3><p class="petit">${esc([a.auteurs,a.annee,a.revue].filter(Boolean).join(", "))}</p><p>${esc(a.pourquoi)}</p>${maNote(a.id)}</div><div class="pile" style="gap:8px;align-content:start"><p><b>${esc(a.volet)}</b>${a.corpus?`<br><span class="petit">Déjà dans le corpus de ton article</span>`:""}</p>${champs(a.id,[["","À lire"],["cours","En cours"],["fini","Lu"]])}${a.perso?`<div><button class="lien" type="button" data-a="sup" data-c="lectures" data-v="${esc(a.id)}">Retirer</button></div>`:""}</div></article>`).join("");
   const lus=lectures("article").filter(x=>etatLu(x.id)==="fini").length+lectures("livre").filter(x=>etatLu(x.id)==="fini").length;
@@ -191,20 +203,20 @@ function pLectures(){const g=F.l||"livre",n=nouvelles(),ok=x=>!F.lm||x.module===
 /* ---------- journal ---------- */
 function pJournal(){const sem=[];for(let i=7;i>=0;i--){const l=deJour(plus(-7*i,lundi()));sem.push([l,tempsSemaine(l)])}const mx=Math.max(objectif(),...sem.map(x=>x[1]));
   const ia=Object.entries(S.ia).sort((a,b)=>(b[1].date||"").localeCompare(a[1].date||"")),notes=toutes().filter(s=>S.seances[s.id]?.note||S.seances[s.id]?.fini).sort((a,b)=>(S.seances[b.id].fini||"9").localeCompare(S.seances[a.id].fini||"9"));
-  return `<section class="bande champ"><div class="pile"><h1>Journal</h1><p>Tes huit dernières semaines, avec l'objectif de ${hm(objectif())}.</p><div class="pile" style="gap:7px">${sem.map(([l,t])=>`<div class="sem"><span>${l.toLocaleDateString("fr-FR",{day:"numeric",month:"short"})}</span><div class="jauge"><i style="width:${100*t/mx}%"></i></div><b>${t?hm(t):"0"}</b></div>`).join("")}</div>
+  return `<section class="bande champ"><div class="pile"><h1>Journal</h1><p>Tes huit dernières semaines, avec l'objectif de ${hm(objectif())}.</p><div class="pile" style="gap:7px">${sem.map(([l,t])=>`<div class="sem"><span>${l.toLocaleDateString(window.Langue.pays,{day:"numeric",month:"short"})}</span><div class="jauge"><i style="width:${100*t/mx}%"></i></div><b>${t?hm(t):"0"}</b></div>`).join("")}</div>
   <form class="rang" data-f="temps"><label style="flex:0 1 170px">Minutes à ajouter<input id="t-min" type="number" min="1" max="600" step="1" required></label><label style="flex:0 1 190px">Jour<input id="t-jour" type="date" value="${jour()}" max="${jour()}" required></label><button style="align-self:end">Ajouter ce temps</button></form>
   <label style="max-width:260px">Objectif par semaine<select id="r-obj" data-c="objectif">${[120,180,210,240,300].map(v=>`<option value="${v}" ${v===objectif()?"selected":""}>${hm(v)}</option>`).join("")}</select></label></div></section>
   <section class="bande"><div class="pile"><h2>Registre d'usage de l'IA</h2><p>Pour tout ce qui touche à la thèse, hors séances. Quatre informations suffisent, et ta déclaration de fin de thèse sera presque écrite.</p>
   <form class="form" data-f="ia"><label>Date<input id="ia-d" type="date" value="${jour()}" required></label><label>Outil<input id="ia-o" placeholder="Claude, ChatGPT, Copilot…" required></label><label class="plein">Ce que je lui ai demandé<textarea id="ia-t" style="min-height:80px" required></textarea></label><label class="plein">Ce que j'ai vérifié ou refait moi-même<textarea id="ia-v" style="min-height:80px"></textarea></label><label class="coche plein"><input type="checkbox" id="ia-e"> Je sais expliquer le résultat sans l'outil</label><div class="plein rang"><button class="fort">Ajouter au registre</button>${ia.length?`<button type="button" data-a="copieIA">Copier tout le registre</button>`:""}</div></form>
   ${ia.length?`<ul class="liste">${ia.map(([id,x])=>`<li><span style="flex:1 1 320px"><b>${esc(x.outil)}</b>, ${esc(x.tache)}${x.verif?`<br><span class="petit">Vérifié : ${esc(x.verif)}</span>`:""}</span><span class="petit">${esc(beau(x.date))}${x.explique?"":", à réexpliquer"}</span><button class="lien" type="button" data-a="sup" data-c="ia" data-v="${esc(id)}">Supprimer</button></li>`).join("")}</ul>`:"<p class=\"petit\">Le registre est vide. Commence par les usages dont tu te souviens.</p>"}</div></section>
   ${window.Atelier?`<section class="bande bas"><div class="pile"><h2>Cet appareil</h2><p>Relié à <b>${esc(window.Atelier.depot())}</b>. ${esc(window.Atelier.resume())}</p><div class="rang"><button type="button" data-a="synchroniser">Synchroniser maintenant</button><button type="button" data-a="jeton">Changer le jeton</button><button type="button" class="lien" data-a="deconnecter">Déconnecter et effacer cet appareil</button></div></div></section>`:""}
-  <section class="bande bas"><div class="pile"><h2>Séances et notes</h2>${notes.length?`<ul class="liste">${notes.map(s=>{const e=S.seances[s.id];return `<li><a href="#s-${esc(s.id)}">${esc(s.titre)}</a><span class="petit">${e.fini?esc(beau(e.fini))+(e.sansIA?", sans IA":""):"en cours"}</span>${e.note?`<span style="flex:1 1 100%;white-space:pre-wrap;overflow-wrap:anywhere">${esc(e.note)}</span>`:""}</li>`}).join("")}</ul>`:"<p>Tes notes de séance s'afficheront ici.</p>"}</div></section>`}
+  <section class="bande bas"><div class="pile"><h2>Séances et notes</h2>${notes.length?`<ul class="liste">${notes.map(s=>{const e=S.seances[s.id];return `<li><a href="#s-${esc(s.id)}">${esc(s.titre)}</a><span class="petit">${e.fini?esc(beau(e.fini))+(e.sansIA?", sans IA":""):"en cours"}</span>${e.note?`<span data-perso style="flex:1 1 100%;white-space:pre-wrap;overflow-wrap:anywhere">${esc(e.note)}</span>`:""}</li>`}).join("")}</ul>`:"<p>Tes notes de séance s'afficheront ici.</p>"}</div></section>`}
 
 /* ---------- affichage ---------- */
 const PAGES={semaine:pSemaine,programme:pProgramme,revision:pRevision,lectures:pLectures,cours:pCours,journal:pJournal,test:pTest};
 let page="";
 const route=()=>{const h=decodeURIComponent(location.hash.slice(1));return PAGES[h]||h.startsWith("s-")?h:"semaine"};
-function rendre(){const h=route();vue.innerHTML=h.startsWith("s-")?pSeance(h.slice(2)):PAGES[h]();
+function rendre(){const h=route();vue.innerHTML=h.startsWith("s-")?pSeance(h.slice(2)):PAGES[h]();traduis(vue);
   const o=h.startsWith("s-")||h==="test"?"programme":h;document.querySelectorAll(".tete nav a").forEach(a=>a.getAttribute("href")==="#"+o?a.setAttribute("aria-current","page"):a.removeAttribute("aria-current"));
   if(!pret&&!sansBase)etat("Chargement…");
   if(h!==page){page=h;scrollTo(0,0)}}
@@ -220,24 +232,25 @@ function vider(){for(const k in minuteries){clearTimeout(minuteries[k].t);const 
 addEventListener("pagehide",vider);document.addEventListener("visibilitychange",()=>{if(document.hidden)vider()});
 vue.addEventListener("input",e=>{const x=e.target;
   if(x.id==="tentative"||x.id==="note"){const id=x.dataset.s,ch=x.id,v=x.value;etat("…");
-    if(ch==="tentative"){const ok=v.trim().length>=40;$("b-cor").disabled=!ok;$("aide-cor").textContent=ok?"":"Écris d'abord ta tentative, même incomplète."}
+    if(ch==="tentative"){const ok=v.trim().length>=40;$("b-cor").disabled=!ok;$("aide-cor").textContent=ok?"":tr("Écris d'abord ta tentative, même incomplète.")}
     clearTimeout(minuteries[id+ch]?.t);const f=()=>maj("seances",id,{[ch]:v});minuteries[id+ch]={f,t:setTimeout(()=>{delete minuteries[id+ch];f()},900)}}
   if(x.dataset.n){const id=x.dataset.n,v=x.value;etat("…");clearTimeout(minuteries["n:"+id]?.t);const f=()=>maj("suivi",id,{note:v});minuteries["n:"+id]={f,t:setTimeout(()=>{delete minuteries["n:"+id];f()},900)}}
-  if(x.id==="fi-t"){F.t=x.value;$("livres").innerHTML=livres()}});
+  if(x.id==="fi-t"){F.t=x.value;filtre()}});
 vue.addEventListener("change",e=>{const x=e.target,c=x.dataset.c;
-  if(c==="filtre"&&x.tagName==="SELECT"){F[x.dataset.v]=x.value;$("livres").innerHTML=livres()}
+  if(c==="filtre"&&x.tagName==="SELECT"){F[x.dataset.v]=x.value;filtre()}
   if(c==="suivi"){vider();const id=x.dataset.v;maj("suivi",id,{etat:x.value,date:jour()});if(route()==="lectures"){x.blur();rendre()}}
   if(c==="retour")maj("suivi",x.dataset.v,{retour:x.value});
   if(c==="filtreL"){F.lm=x.value;x.blur();rendre()}
   if(c==="objectif"){maj("reglages","general",{objectif:+x.value});x.blur();rendre()}});
-async function copier(t,b,mot){try{await navigator.clipboard.writeText(t);const a=b.textContent;b.textContent=mot;setTimeout(()=>b.textContent=a,1800)}catch(_){avis("La copie a été refusée par le navigateur. Sélectionne le texte à la main.")}}
+const filtre=()=>{$("livres").innerHTML=livres();traduis($("livres"))};
+async function copier(t,b,mot){try{await navigator.clipboard.writeText(t);const a=b.textContent;b.textContent=tr(mot);setTimeout(()=>b.textContent=a,1800)}catch(_){avis("La copie a été refusée par le navigateur. Sélectionne le texte à la main.")}}
 const A={
   aller:v=>$(v)?.scrollIntoView(),
   choisir:v=>{maj("reglages","general",{prochaine:v});rendre()},
   corriger:v=>{vus["c:"+v]=!vus["c:"+v];vider();rendre()},
   terminer:v=>{vider();const s=$("sansia").checked;maj("seances",v,{fini:jour(),sansIA:s,etape:0});delete vus["e:"+v];location.hash="#semaine"},
   rouvrir:v=>{maj("seances",v,{fini:null});rendre()},
-  obsidian:(v,b)=>{vider();const s=trouve(v),e=S.seances[v]||{};copier(`# ${s.titre}\n\n${e.note||""}\n${e.tentative?`\n## Ma tentative\n\n\`\`\`\n${e.tentative}\n\`\`\`\n`:""}`,b,"Note copiée")},
+  obsidian:(v,b)=>{vider();const s=trouve(v),e=S.seances[v]||{};copier(`# ${s.titre}\n\n${e.note||""}\n${e.tentative?`\n## ${tr("Ma tentative")}\n\n\`\`\`\n${e.tentative}\n\`\`\`\n`:""}`,b,"Note copiée")},
   rep:(v,b)=>{if(!pret&&!sansBase)return;const i=+b.dataset.i,n=b.dataset.n;vus["q:"+v]=i;vus["i:"+n]=[...(n==="revision"?paquet:trouve(n).quiz.map((_,k)=>n+"-"+k))].indexOf(v);noter(v,i===0);rendre();$("b-suite")?.focus({preventScroll:true});$("b-suite")?.scrollIntoView({block:"nearest"})},
   questionSuivante:(v,b)=>{vus["i:"+v]=+b.dataset.i;rendre();remonte()},
   encore:()=>{paquet.forEach(k=>delete vus["q:"+k]);paquet=null;delete vus["i:revision"];rendre();remonte()},
@@ -248,14 +261,14 @@ const A={
   fintest:()=>{const res={},R=testEnCours();for(const k in R)res[k]=R[k]===0;ecrire("reglages","test",{date:jour(),res});ecrire("reglages","testEnCours",null);test=null;delete vus["i:test"];rendre();remonte()},
   garderTest:()=>{test=null;delete vus["i:test"];if(S.reglages.testEnCours)ecrire("reglages","testEnCours",null);rendre();remonte()},
   refaire:()=>{test={};vus["i:test"]=0;rendre();remonte()},
-  idee:v=>{const x=window.IDEES[v];$("f-nom").value=x.nom;$("f-but").value=x.but;$("f-seances").focus()},
+  idee:v=>{const x=contenu().idees[v];$("f-nom").value=x.nom;$("f-but").value=x.but;$("f-seances").focus()},
   sup:(v,b)=>sur(b,()=>{ecrire(b.dataset.c,v,null);rendre()}),
   supForm:(v,b)=>sur(b,()=>{ecrire("formations",v,null);rendre()}),
-  garder:(v,b)=>{const r=trouvailles[v];r.garde=true;const{garde,...x}=r;ecrire("ressources","r"+uid(),{...x,module:F.m||"",quand:"Ajouté le "+beau(jour())});b.disabled=true;b.textContent="Ajouté";$("livres").innerHTML=livres()},
+  garder:(v,b)=>{const r=trouvailles[v];r.garde=true;const{garde,...x}=r;ecrire("ressources","r"+uid(),{...x,module:F.m||"",quand:"Ajouté le "+beau(jour())});b.disabled=true;b.textContent=tr("Ajouté");filtre()},
   onglet:v=>{vider();F.l=v;rendre()},
   garderLecture:v=>{const t=window.VEILLE.trouvailles.find(x=>x.id===v);ecrire("lectures",v,{genre:t.genre,titre:t.titre,auteurs:t.auteurs,annee:(t.date||"").slice(0,4),revue:t.revue,url:t.url,gratuit:t.genre==="livre"?t.libre:"",module:t.module,volet:t.theme,pourquoi:"Trouvé par l'agent le "+beau(t.trouve)+"."});rendre()},
   ecarter:v=>{ecrire("veille",v,{ecarte:jour()});rendre()},
-  lancerAgent:async(_,b)=>{b.disabled=true;b.textContent="Demande envoyée…";const m=await window.Atelier.lancerAgent();b.textContent=m},
+  lancerAgent:async(_,b)=>{b.disabled=true;b.textContent=tr("Demande envoyée…");const m=await window.Atelier.lancerAgent();b.textContent=tr(m)},
   synchroniser:async(_,b)=>{vider();b.disabled=true;await window.Atelier.synchroniser();rendre()},
   jeton:()=>window.Atelier.changerJeton(),
   deconnecter:(_,b)=>sur(b,()=>window.Atelier.deconnecter()),
@@ -263,7 +276,7 @@ const A={
     copier(`---\ntype: lecture\ncitekey: \ntitre: ${q(x.titre)}\nauteurs: [${q(x.auteurs)}]\nannee: ${x.annee||""}\nsource: ${q(x.revue||"")}\ndoi: ${q(doi)}\nstatut: ${{fini:"lue",cours:"en cours",emprunte:"à lire"}[e.etat]||"à lire"}\nvolet: ${q(x.volet||"")}\n---\n\n${e.note||""}\n`,b,"Fiche copiée")},
   copieIA:(_,b)=>copier(Object.values(S.ia).sort((a,b)=>(a.date||"").localeCompare(b.date||"")).map(x=>`${x.date} | ${x.outil} | ${x.tache} | vérifié : ${x.verif||"non précisé"} | explicable sans l'outil : ${x.explique?"oui":"non"}`).join("\n"),b,"Registre copié")
 };
-function sur(b,f){if(b.dataset.ok)return f();const a=b.textContent;b.dataset.ok=1;b.textContent="Confirmer la suppression";setTimeout(()=>{if(b.isConnected){delete b.dataset.ok;b.textContent=a}},4000)}
+function sur(b,f){if(b.dataset.ok)return f();const a=b.textContent;b.dataset.ok=1;b.textContent=tr("Confirmer la suppression");setTimeout(()=>{if(b.isConnected){delete b.dataset.ok;b.textContent=a}},4000)}
 vue.addEventListener("click",e=>{const b=e.target.closest("[data-a]");if(b&&!b.disabled)A[b.dataset.a](b.dataset.v,b)});
 const val=i=>$(i).value.trim();
 const FO={
@@ -274,12 +287,12 @@ const FO={
   lecture:()=>{const g=$("le-g").value;F.l=g;ecrire("lectures","p"+uid(),{genre:g,titre:val("le-t"),auteurs:val("le-a"),annee:val("le-y"),url:val("le-u"),gratuit:g==="livre"?val("le-u"):"",module:$("le-m").value,volet:"",pourquoi:val("le-p")})},
   formation:()=>{const id="f"+uid();ecrire("formations",id,{nom:val("f-nom"),but:val("f-but"),cree:new Date().toISOString(),seances:val("f-seances").split("\n").map(t=>t.trim()).filter(Boolean).map((t,i)=>({id:id+"x"+i,titre:t}))})},
   ajSeance:v=>{const f=S.formations[v],t=val("aj-"+v);if(t)ecrire("formations",v,{...f,seances:[...(f.seances||[]),{id:v+"x"+uid(),titre:t}]})},
-  chercher:async()=>{const t=val("ch-t");cherche=t;const z=()=>$("trouv"),b=$("b-ch");b.disabled=true;trouvailles="Recherche en cours, compte une minute…";z().innerHTML=pTrouv();
-    try{const r=await sample.json(`Cherche sur le web des cours en ligne de bon niveau (master ou doctorat) sur : "${t.slice(0,200)}". Public : un doctorant en modélisation énergétique et apprentissage profond, à l'aise en français et en anglais. Privilégie les universités, organismes de recherche et cours gratuits, et des pages que tes recherches ont réellement trouvées. N'invente aucun lien. Réponds seulement avec un tableau JSON de 3 à 6 objets : {"titre":"","par":"organisme","url":"https://...","langue":"fr ou en","format":"MOOC, notes, vidéos...","certif":"condition et prix du certificat, ou chaîne vide si aucun ou inconnu","note":"une phrase en français : ce que ce cours apporte"}.`,{webSearch:true});
+  chercher:async()=>{const t=val("ch-t");cherche=t;const z=()=>$("trouv"),b=$("b-ch");b.disabled=true;trouvailles="Recherche en cours, compte une minute…";z().innerHTML=pTrouv();traduis(z());
+    try{const r=await sample.json(`Cherche sur le web des cours en ligne de bon niveau (master ou doctorat) sur : "${t.slice(0,200)}". Public : un doctorant en modélisation énergétique et apprentissage profond, à l'aise en français et en anglais. Privilégie les universités, organismes de recherche et cours gratuits, et des pages que tes recherches ont réellement trouvées. N'invente aucun lien. Réponds seulement avec un tableau JSON de 3 à 6 objets : {"titre":"","par":"organisme","url":"https://...","langue":"fr ou en","format":"MOOC, notes, vidéos...","certif":"condition et prix du certificat, ou chaîne vide si aucun ou inconnu","note":"une phrase en ${window.Langue.code==="en"?"anglais":"français"} : ce que ce cours apporte"}.`,{webSearch:true});
       trouvailles=(Array.isArray(r)?r:[]).filter(x=>x&&lien(x.url)&&x.titre).slice(0,6).map(x=>({titre:String(x.titre),par:String(x.par||""),url:String(x.url),langue:x.langue==="fr"?"fr":"en",format:String(x.format||""),certif:String(x.certif||""),note:String(x.note||"")}));
       if(!trouvailles.length)trouvailles="Rien de solide sur ce thème. Essaie avec d'autres mots."}
     catch(e){trouvailles=e.code==="rate_limited"?"Limite d'utilisation atteinte. Réessaie plus tard.":/not_granted|sampling_disabled|web_search/.test(e.code)?"La recherche n'est pas autorisée. Ajoute le cours à la main.":"La recherche n'a pas abouti. Réessaie dans un instant."}
-    if(z()){z().innerHTML=pTrouv();$("b-ch").disabled=false}}
+    if(z()){z().innerHTML=pTrouv();traduis(z());$("b-ch").disabled=false}}
 };
 vue.addEventListener("submit",e=>{e.preventDefault();const f=e.target;if(!pret)return avis("Ta progression n'est pas encore chargée. Attends quelques secondes.");FO[f.dataset.f](f.dataset.v);if(f.dataset.f!=="chercher"){document.activeElement?.blur();rendre()}});
 
@@ -294,9 +307,14 @@ const teinte=()=>document.querySelector("meta[name=theme-color]")?.setAttribute(
 $("look").value=document.documentElement.dataset.look;if(!$("look").value)$("look").value=document.documentElement.dataset.look="clair";teinte();
 $("look").onchange=e=>{document.documentElement.dataset.look=e.target.value;teinte();try{localStorage.setItem("atelier-look",e.target.value)}catch(_){}};
 
+/* ---------- langue : l'en-tête garde son texte français d'origine pour pouvoir revenir ---------- */
+function entete(){document.querySelectorAll(".tete nav a,#look option").forEach(e=>{e.dataset.fr??=e.textContent;e.textContent=tr(e.dataset.fr)});$("look").setAttribute("aria-label",tr("Apparence"));chrono()}
+$("langue").value=window.Langue.code;
+$("langue").onchange=e=>{vider();window.Langue.choisir(e.target.value);etat("");entete();rendre()};
+
 /* ---------- chronomètre ---------- */
 function ajTemps(m,j=jour()){const t=S.temps[j]||{min:0};return ecrire("temps",j,{min:(Number(t.min)||0)+m})}
-function chrono(){const d=Number(reg().chrono)||0,b=$("chrono");b.classList.toggle("actif",!!d);b.textContent=d?"Arrêter, "+hm(Math.max(0,Date.now()-d)/60000):"Lancer le chrono";b.disabled=!pret}
+function chrono(){const d=Number(reg().chrono)||0,b=$("chrono");b.classList.toggle("actif",!!d);b.textContent=tr(d?"Arrêter, "+hm(Math.max(0,Date.now()-d)/60000):"Lancer le chrono");b.disabled=!pret}
 $("chrono").onclick=()=>{const d=Number(reg().chrono)||0;if(!d)maj("reglages","general",{chrono:Date.now()});
   else{let m=Math.round((Date.now()-d)/60000);if(m>300){avis("Le chrono tournait depuis "+hm(m)+". J'ai compté 5 h au plus ; corrige dans le Journal si besoin.");m=300}maj("reglages","general",{chrono:0});if(m>0)ajTemps(m,jour(new Date(d)))}
   chrono();redessine()};
@@ -305,7 +323,7 @@ setInterval(chrono,20000);
 /* ---------- démarrage ---------- */
 function demarrer(garde){if(garde?.F)Object.assign(F,garde.F);if(garde?.test)test=garde.test;let br=garde?.br||null;
   const remet=()=>{if(!br)return;const x=br;br=null;if(x.h!==route())return;for(const[i,v,c]of x.l){const e=$(i);if(!e)continue;if(e.type==="checkbox"){e.checked=c}else if(e.value!==v){e.value=v;e.dispatchEvent(new Event("input",{bubbles:true}))}}};
-  rendre();chrono();
+  entete();rendre();
   (async()=>{
     db=await(window.Atelier?.db??window.claude?.use?.("db")??null);
     if(!db){sansBase=true;pret=true;avis("L'enregistrement n'est pas disponible dans cette vue. Tu peux lire et t'entraîner, mais rien ne sera gardé. Ouvre le site depuis claude.ai, connecté à ton compte.");etat("Non enregistré");rendre();chrono();return}

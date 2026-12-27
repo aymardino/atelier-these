@@ -23,7 +23,7 @@ jobs:
         with:
           node-version: 22
       - run: node --test tests/fusion.test.mjs
-      - run: for f in app.js stockage.js fusion.js sw.js; do node --check $f; done
+      - run: for f in app.js langue.js stockage.js fusion.js sw.js; do node --check $f; done
       - name: Pages est-il activé ?
         id: pages
         env:

@@ -133,11 +133,11 @@ function message(e) {
 }
 
 /* ---------- contenu : formations, lectures, trouvailles ---------- */
-const CONTENU = { programme: 'contenu/programme.json', lectures: 'contenu/lectures.json', veille: 'veille/trouvailles.json', bibliotheques: 'veille/bibliotheques.json' };
+const CONTENU = { programme: 'contenu/programme.json', anglais: 'contenu/programme.en.json', lectures: 'contenu/lectures.json', veille: 'veille/trouvailles.json', bibliotheques: 'veille/bibliotheques.json' };
 let empreintes = {};
 function installer(c) {
   window.MODULES = c.programme.modules; window.RESSOURCES = c.programme.ressources; window.IDEES = c.programme.idees;
-  window.LECTURES = c.lectures; window.VEILLE = c.veille; window.BIBLIOTHEQUES = c.bibliotheques;
+  window.LECTURES = c.lectures; window.ANGLAIS = c.anglais; window.VEILLE = c.veille; window.BIBLIOTHEQUES = c.bibliotheques;
 }
 async function chargerContenu() {
   const avant = (await lire('contenu')) || {};
@@ -164,12 +164,12 @@ function ecranConnexion(erreur = '') {
   <label>Jeton<input id="c-jeton" type="password" required autocomplete="off" placeholder="github_pat_…"></label>
   <div class="plein rang"><button class="fort" id="c-ok">Relier</button><span id="c-err" role="alert"></span></div></form>
   <p class="petit">Le jeton reste sur cet appareil et n'est envoyé qu'à GitHub. Ne relie pas un ordinateur partagé.</p></div></section>`;
-  $('c-depot').value = reglages?.depot || ''; $('c-err').textContent = erreur;
+  $('c-depot').value = reglages?.depot || ''; $('c-err').textContent = erreur; window.Langue.traduis($('vue'));
   return new Promise((ok) => {
     $('relier').onsubmit = async (e) => {
       e.preventDefault();
       const essai = { depot: $('c-depot').value.trim(), jeton: $('c-jeton').value.trim() }, ancien = reglages;
-      $('c-ok').disabled = true; $('c-err').textContent = 'Vérification…';
+      $('c-ok').disabled = true; $('c-err').textContent = window.Langue.tr('Vérification…');
       try {
         reglages = essai;
         const d = await github('');
@@ -181,8 +181,8 @@ function ecranConnexion(erreur = '') {
         document.body.classList.remove('seul'); ok();
       } catch (err) {
         reglages = ancien; $('c-ok').disabled = false;
-        $('c-err').textContent = err.message === 'public' ? 'Ce dépôt est public : tes notes seraient visibles de tous. Rends-le privé sur GitHub, puis réessaie.'
-          : err.code ? message(err) : err instanceof TypeError ? message(err) : err.message;
+        $('c-err').textContent = window.Langue.tr(err.message === 'public' ? 'Ce dépôt est public : tes notes seraient visibles de tous. Rends-le privé sur GitHub, puis réessaie.'
+          : err.code ? message(err) : err instanceof TypeError ? message(err) : err.message);
       }
     };
   });
@@ -206,7 +206,7 @@ async function ouvrir() {
 window.Atelier = {
   db, synchroniser, pret: ouvrir(),
   depot: () => reglages?.depot || '',
-  resume: () => probleme || (aEnvoyer ? 'Des modifications attendent d\'être envoyées.' : dernier ? 'Synchronisé à ' + dernier.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) + '.' : ''),
+  resume: () => probleme || (aEnvoyer ? 'Des modifications attendent d\'être envoyées.' : dernier ? 'Synchronisé à ' + dernier.toLocaleTimeString(window.Langue.pays, { hour: '2-digit', minute: '2-digit' }) + '.' : ''),
   surEtat(d, a, r) { dire = d; alerter = a; redessiner = r; },
   async lancerAgent() {
     try { await github('/actions/workflows/veille.yml/dispatches', { method: 'POST', body: JSON.stringify({ ref: 'main' }) }); return 'Agent lancé, reviens dans deux minutes'; }

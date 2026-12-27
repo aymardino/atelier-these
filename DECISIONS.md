@@ -14,3 +14,5 @@
 | B10 | Fond blanc et un seul bleu par défaut, quel que soit le réglage de l'appareil. Papier et Sombre au choix | On lit longtemps : le texte sombre sur fond clair se lit mieux de jour. Le bleu dit où agir, le vert et le rouge ne servent qu'aux réponses | L'app ne suit plus le mode sombre du système toute seule |
 | B11 | Une question à la fois, une étape de séance à la fois | Une longue page fait défiler au lieu de réfléchir | Un clic de plus pour avancer |
 | B12 | Le test de départ s'enregistre à chaque réponse | On peut s'arrêter et reprendre, même sur un autre appareil | Aucun |
+| B13 | Tout existe en français et en anglais, avec un bouton EN / FR dans l'en-tête. L'app s'ouvre en anglais | Les notions ont été apprises en anglais, et les articles sont en anglais. Garder le français permet de comparer les deux mots | Chaque nouveau contenu doit être écrit deux fois |
+| B14 | L'anglais recouvre le français par identifiant, sans le remplacer | La progression, les révisions et l'ordre des réponses restent les mêmes quand on change de langue | Un texte pas encore traduit s'affiche en français |

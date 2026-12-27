@@ -12,6 +12,8 @@ formations, les notes et les trouvailles de l'agent de veille.
 | --- | --- |
 | `index.html` | La page, et la règle de sécurité qui n'autorise que `api.github.com` |
 | `app.js` | L'affichage et les actions |
+| `langue.js` | La version anglaise de l'interface. Les textes français restent dans `app.js` |
+| `apparence.js` | Clair, papier ou sombre, choisi avant le premier affichage |
 | `stockage.js` | L'enregistrement sur l'appareil et la synchronisation avec GitHub |
 | `fusion.js` | La règle qui réunit deux appareils : pour chaque fiche, la plus récente gagne |
 | `sw.js` | Le mode hors ligne |
