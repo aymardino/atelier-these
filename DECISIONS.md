@@ -11,3 +11,6 @@
 | B7 | L'agent tourne chez GitHub chaque lundi, dans le dépôt privé | Pas d'ordinateur à laisser allumé | Les mots clés sont à ajuster à la main |
 | B8 | La veille est séparée de la revue systématique | Les 19 requêtes Scopus sont gelées. Un ajout venu de la veille se déclare « autre source » dans PRISMA | Une déclaration de plus à ne pas oublier |
 | B9 | Aucune IA dans l'app | Le but est de refaire par soi-même | La recherche de cours par Claude n'existe que dans la version hébergée par Claude |
+| B10 | Fond blanc et un seul bleu par défaut, quel que soit le réglage de l'appareil. Papier et Sombre au choix | On lit longtemps : le texte sombre sur fond clair se lit mieux de jour. Le bleu dit où agir, le vert et le rouge ne servent qu'aux réponses | L'app ne suit plus le mode sombre du système toute seule |
+| B11 | Une question à la fois, une étape de séance à la fois | Une longue page fait défiler au lieu de réfléchir | Un clic de plus pour avancer |
+| B12 | Le test de départ s'enregistre à chaque réponse | On peut s'arrêter et reprendre, même sur un autre appareil | Aucun |

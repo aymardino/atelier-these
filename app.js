@@ -53,7 +53,7 @@ function chaines(){const cur=prochaine()?.id;
 function tempsSemaine(l=lundi()){let t=0;for(let i=0;i<7;i++)t+=Number(S.temps[plus(i,l)]?.min)||0;return t}
 const dues=()=>{const j=jour(),o=[];for(const s of toutes())(s.quiz||[]).forEach((q,i)=>{const c=S.cartes[s.id+"-"+i];if(c&&c.due<=j)o.push({s,q,i,due:c.due})});return o.sort((a,b)=>a.due.localeCompare(b.due))};
 function pSemaine(){const s=prochaine(),n=toutes().filter(x=>fini(x.id)).length,tot=toutes().length,t=tempsSemaine(),d=dues().length,te=S.reglages.test;
-  const com=s&&(S.seances[s.id]?.tentative||S.seances[s.id]?.note);
+  const com=s&&(S.seances[s.id]?.tentative||S.seances[s.id]?.note||S.seances[s.id]?.etape),tc=Object.keys(testEnCours()||{}).length;
   return `<section class="bande champ"><div class="accueil"><div class="pile">
   ${s?`<h1>${esc(s.titre)}</h1><p>${esc(s.m.nom)}${duree(s)?", environ "+hm(duree(s)):""}. ${n} séance${n>1?"s":""} terminée${n>1?"s":""} sur ${tot}.</p>
   ${s.objectifs?.length?`<ul class="objectifs">${s.objectifs.map(o=>`<li>${esc(o)}</li>`).join("")}</ul>`:""}
@@ -63,7 +63,7 @@ function pSemaine(){const s=prochaine(),n=toutes().filter(x=>fini(x.id)).length,
   <section class="bande"><div class="trio">
   <div><h3>Temps cette semaine</h3><span class="gros">${hm(t)}</span><div class="jauge" role="img" aria-label="${hm(t)} sur ${hm(objectif())}"><i style="width:${Math.min(100,100*t/objectif())}%"></i></div><p class="petit">Objectif ${hm(objectif())}. Une semaine manquée ne décale rien : la séance t'attend.</p></div>
   <div><h3>Questions à revoir</h3><span class="gros">${d}</span><p class="petit">${d?"Compte une minute par question.":"Les questions de tes quiz reviennent ici au bon moment."}</p><div><a class="bouton" href="#revision">${d?"Réviser maintenant":"Voir la révision"}</a></div></div>
-  <div><h3>Test de départ</h3>${te?`<span class="gros">${Object.values(te.res||{}).filter(Boolean).length} sur ${Object.keys(te.res||{}).length}</span><p class="petit">Fait le ${esc(beau(te.date))}.</p><div><a class="bouton" href="#test">Voir le détail</a></div>`:`<p>26 questions pour savoir ce qui est resté et ce qui est à reprendre. Aucune note à atteindre.</p><div><a class="bouton" href="#test">Faire le test</a></div>`}</div>
+  <div><h3>Test de départ</h3>${tc?`<span class="gros">${tc} sur ${questionsTest().length}</span><p class="petit">Tes réponses sont gardées.</p><div><a class="bouton" href="#test">Reprendre le test</a></div>`:te?`<span class="gros">${Object.values(te.res||{}).filter(Boolean).length} sur ${Object.keys(te.res||{}).length}</span><p class="petit">Fait le ${esc(beau(te.date))}.</p><div><a class="bouton" href="#test">Voir le détail</a></div>`:`<p>26 questions pour savoir ce qui est resté et ce qui est à reprendre. Aucune note à atteindre.</p><div><a class="bouton" href="#test">Faire le test</a></div>`}</div>
   </div></section>
   ${blocLire(s)}
   <section class="bande bas"><div class="pile"><h2>Pendant une séance, tu travailles sans IA</h2><ul class="regles">
@@ -88,31 +88,44 @@ function pProgramme(){const cur=prochaine()?.id,te=S.reglages.test?.res||{};
   <form class="form" data-f="formation"><label>Nom<input id="f-nom" required maxlength="80"></label><label>But<input id="f-but" maxlength="160"></label><label class="plein">Séances, une par ligne<textarea id="f-seances" required></textarea></label><div class="plein"><button class="fort">Créer la formation</button></div></form>
   <h3>Des idées pour la suite de la thèse</h3><div class="rang">${window.IDEES.map((x,i)=>`<button type="button" data-a="idee" data-v="${i}">${esc(x.nom)}</button>`).join("")}</div></div></section>`}
 
-/* ---------- séance ---------- */
-const vus={};  // correction affichée, réponses de quiz : le temps de la visite
+/* ---------- questions : toujours une à la fois ---------- */
+const vus={};  // correction affichée, réponses, position : le temps de la visite
 const ordre=(q,cle)=>{let h=7;for(const c of cle)h=(h*31+c.charCodeAt(0))>>>0;const a=q.c.map((_,i)=>i);for(let i=a.length-1;i>0;i--){h=(h*1103515245+12345)>>>0;const j=(h>>>8)%(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
-function question(q,cle,mode){const r=vus["q:"+cle];
-  return `<fieldset class="q" data-q="${esc(cle)}"><legend>${esc(q.q)}</legend><div class="choix">${ordre(q,cle).map(i=>`<button type="button" data-a="rep" data-m="${mode}" data-v="${esc(cle)}" data-i="${i}" ${r!=null?"disabled":""} class="${r!=null?(i===0?"bon":i===r?"faux":""):""}">${esc(q.c[i])}</button>`).join("")}</div>${r!=null?`<p style="margin-top:10px"><b>${r===0?"Juste.":"À revoir."}</b> ${esc(q.e)}</p>`:""}</fieldset>`}
+const laQuestion=cle=>{const j=cle.lastIndexOf("-"),s=trouve(cle.slice(0,j));return{s,q:s?.quiz?.[+cle.slice(j+1)]}};
+const avance=(n,t,mot)=>`<div class="avance"><p class="petit">${mot}</p><div class="jauge" role="img" aria-label="${n} sur ${t}"><i style="width:${100*n/t}%"></i></div></div>`;
+/* Une série de questions avec réponse immédiate : quiz de séance ou révision. */
+function serie(nom,cles,fin){const n=cles.filter(k=>vus["q:"+k]!=null).length,k=cles[vus["i:"+nom]??Math.min(cles.findIndex(k=>vus["q:"+k]==null)<0?cles.length:cles.findIndex(k=>vus["q:"+k]==null),cles.length)];
+  if(!k){const ok=cles.filter(k=>vus["q:"+k]===0).length,rates=cles.filter(k=>vus["q:"+k]);return `${avance(cles.length,cles.length,"Terminé")}<h2>${ok} juste${ok>1?"s":""} sur ${cles.length}</h2>${rates.length?`<p>${rates.length>1?"Ces questions reviennent":"Cette question revient"} demain :</p><ul class="liste">${rates.map(k=>{const{q}=laQuestion(k);return `<li><span><b>${esc(q.q)}</b><br>${esc(q.c[0])}</span></li>`}).join("")}</ul>`:"<p>Ces questions reviendront dans quelques jours, au moment où on commence à oublier.</p>"}${fin}`}
+  const{s,q}=laQuestion(k),r=vus["q:"+k],i=cles.indexOf(k);
+  return `${avance(n,cles.length,`Question ${i+1} sur ${cles.length}${nom==="revision"?", "+esc(s.titre):""}`)}<fieldset class="q"><legend>${esc(q.q)}</legend><div class="choix">${ordre(q,k).map((o,z)=>`<button type="button" data-a="rep" data-v="${esc(k)}" data-n="${esc(nom)}" data-i="${o}" ${r!=null?"disabled":""} class="${r!=null?(o===0?"bon":o===r?"faux":""):""}"><span class="touche" aria-hidden="true">${z+1}</span>${esc(q.c[o])}</button>`).join("")}</div></fieldset>
+  ${r!=null?`<div class="verdict ${r===0?"oui":"non"}" role="status"><b>${r===0?"C'est juste":"Pas encore"}</b><p>${esc(q.e)}</p></div><div><button type="button" class="fort" id="b-suite" data-a="questionSuivante" data-v="${esc(nom)}" data-i="${i+1}">${i+1<cles.length?"Question suivante":"Voir le bilan"}</button></div>`:""}`}
+
+/* Couleurs du code : commentaires, textes, mots de Python. Tout est échappé morceau par morceau. */
+const MOTS=/^(def|return|for|in|if|else|import|from|as|with|lambda|assert|print|not|and|or|None|True|False)$/;
+const colore=c=>c.split(/("""[\s\S]*?"""|"[^"\n]*"|'[^'\n]*'|#[^\n]*|\b[A-Za-z_]\w*\b)/).map((m,i)=>i%2===0?esc(m):m[0]==="#"?`<i>${esc(m)}</i>`:/["']/.test(m[0])?`<s>${esc(m)}</s>`:MOTS.test(m)?`<b>${m}</b>`:esc(m)).join("");
+
+/* ---------- séance ---------- */
 function pCoursLigne(c){if(c&&!Array.isArray(c))c=[null,c.titre,c.min,c.url,c.note];const[r,quoi,min,url]=c;if(r==="#test")return `<li><a href="#test">${esc(quoi)}</a><span class="petit">${hm(min)}</span></li>`;
   const R=ressources().find(x=>x.id===r),u=lien(url||R?.url);
   return `<li><span style="flex:1 1 300px">${u?`<a href="${u}" target="_blank" rel="noopener"><b>${esc(R?.titre||quoi)}</b></a>`:`<b>${esc(R?.titre||quoi)}</b>`}${R?`<br>${esc(quoi)}`:c[4]?`<br>${esc(c[4])}`:""}</span><span class="petit">${min?"environ "+hm(min):""}${R&&R.langue==="en"?(min?", ":"")+"en anglais":""}</span></li>`}
+function etapes(s){const id=s.id,e=S.seances[id]||{},ok=(e.tentative||"").trim().length>=40,vu=vus["c:"+id],d=dues().length;
+  const cles=(s.quiz||[]).map((_,i)=>id+"-"+i),min=s.cours?.reduce((a,c)=>a+(Number(Array.isArray(c)?c[2]:c.min)||0),0);
+  return [
+  s.minExo&&{n:"Rappel",m:20,h:d?`<p>Commence par ce que tu as déjà appris : ${d} question${d>1?"s":""} t'attend${d>1?"ent":""}.</p><div><a class="bouton" href="#revision">Réviser d'abord</a></div>`:"<p>Rien à réviser aujourd'hui. Prends cinq minutes pour redire à voix haute ce que tu as retenu de la dernière séance.</p>"},
+  s.fiche?.length&&{n:"L'essentiel",m:0,h:`<div class="fiche">${s.fiche.map(p=>`<p>${esc(p)}</p>`).join("")}</div>${s.code?`<h3>L'exemple</h3><pre tabindex="0" aria-label="Exemple de code">${colore(s.code)}</pre><p class="petit">Lis-le, cache-le, puis retape-le de mémoire.</p>`:""}`},
+  s.cours?.length&&{n:"Cours",m:min,h:`<ul class="liste">${s.cours.map(pCoursLigne).join("")}</ul>`},
+  s.exo&&{n:"Exercice",m:s.minExo,h:`<p style="font-size:18px">${esc(s.exo)}</p><label>Ta tentative, sans IA<textarea id="tentative" data-s="${esc(id)}" ${pret?"":"disabled"} style="min-height:240px;font-family:ui-monospace,Consolas,monospace;font-size:15px" spellcheck="false">${esc(e.tentative)}</textarea></label>
+   <div class="rang"><button type="button" id="b-cor" data-a="corriger" data-v="${esc(id)}" ${ok?"":"disabled"}>${vu?"Cacher la correction":"Voir la correction"}</button><span class="petit" id="aide-cor">${ok?"":"Écris d'abord ta tentative, même incomplète."}</span></div>${vu&&ok?`<div class="pan"><p>${esc(s.attendu)}</p></div>`:""}`},
+  cles.length&&{n:"Quiz",m:10,h:serie(id,cles,"")},
+  {n:"Ta trace",m:s.minExo?15:0,h:`${s.these?`<div class="pan"><p><b>Pour ta thèse.</b> ${esc(s.these)}</p></div>`:""}<label>Ce que tu retiens, avec tes mots et sans regarder<textarea id="note" data-s="${esc(id)}" ${pret?"":"disabled"} style="min-height:180px">${esc(e.note)}</textarea></label><div class="rang"><button type="button" data-a="obsidian" data-v="${esc(id)}">Copier ma note pour Obsidian</button></div>
+   ${e.fini?`<p><b>Séance terminée le ${esc(beau(e.fini))}${e.sansIA?", sans IA":""}.</b></p><div><button type="button" data-a="rouvrir" data-v="${esc(id)}">Rouvrir la séance</button></div>`:`<label class="coche"><input type="checkbox" id="sansia" ${e.sansIA?"checked":""}> J'ai fait cette séance sans IA</label>`}`}].filter(Boolean)}
 function pSeance(id){const s=trouve(id);if(!s)return `<section class="bande champ"><div class="pile"><h1>Séance introuvable</h1><div><a class="bouton" href="#programme">Voir mes formations</a></div></div></section>`;
-  const e=S.seances[id]||{},ok=(e.tentative||"").trim().length>=40,vu=vus["c:"+id],l=toutes(),k=l.findIndex(x=>x.id===id),d=dues().length;
-  const et=(t,min,corps)=>`<div class="etape"><div><h2>${t}</h2>${min?`<p class="petit">environ ${hm(min)}</p>`:""}</div><div class="pile">${corps}</div></div>`;
-  return `<section class="bande champ"><div class="pile"><p><a href="#programme">${esc(s.m.nom)}</a>${duree(s)?", environ "+hm(duree(s)):""}</p><h1>${esc(s.titre)}</h1>${s.objectifs?.length?`<ul class="objectifs">${s.objectifs.map(o=>`<li>${esc(o)}</li>`).join("")}</ul>`:""}
-  ${e.fini?`<p><b>Terminée le ${esc(beau(e.fini))}${e.sansIA?", sans IA":""}.</b></p>`:id===prochaine()?.id?"":`<div><button type="button" data-a="choisir" data-v="${esc(id)}">En faire ma prochaine séance</button></div>`}</div></section>
-  <section class="bande"><div>
-  ${s.minExo?et("Rappel",20,d?`<p>Commence par tes révisions : ${d} question${d>1?"s":""} t'attend${d>1?"ent":""}.</p><div><a class="bouton" href="#revision">Réviser</a></div>`:"<p>Rien à réviser aujourd'hui. Prends cinq minutes pour redire à voix haute ce que tu as retenu de la dernière séance, puis avance.</p>"):""}
-  ${s.fiche?.length?et("L'essentiel",0,`<div class="pile fiche">${s.fiche.map(p=>`<p>${esc(p)}</p>`).join("")}</div>${s.code?`<pre tabindex="0" aria-label="Exemple de code">${esc(s.code)}</pre><p class="petit">À lire, puis à retaper sans regarder.</p>`:""}`):""}
-  ${s.cours?.length?et("Cours",s.cours.reduce((a,c)=>a+(Number(Array.isArray(c)?c[2]:c.min)||0),0),`<ul class="liste">${s.cours.map(pCoursLigne).join("")}</ul>`):""}
-  ${s.exo?et("Exercice",s.minExo,`<p>${esc(s.exo)}</p><label>Ta tentative, sans IA<textarea id="tentative" data-s="${esc(id)}" ${pret?"":"disabled"} style="min-height:190px;font-family:ui-monospace,Consolas,monospace;font-size:15px" spellcheck="false">${esc(e.tentative)}</textarea></label>
-   <div class="rang"><button type="button" id="b-cor" data-a="corriger" data-v="${esc(id)}" ${ok?"":"disabled"}>${vu?"Cacher la correction":"Voir la correction"}</button><span class="petit" id="aide-cor">${ok?"":"Écris d'abord ta tentative, même incomplète."}</span></div>${vu&&ok?`<div class="pan"><p>${esc(s.attendu)}</p></div>`:""}`):""}
-  ${s.quiz?.length?et("Quiz",10,s.quiz.map((q,i)=>question(q,id+"-"+i,"seance")).join("")+`<p class="petit">Chaque question entre dans tes révisions. Elle revient demain, puis après 3, 7, 21 et 60 jours tant que tu réponds juste. Une erreur la ramène au lendemain.</p>`):""}
-  ${s.these?et("Pour ta thèse",0,`<p>${esc(s.these)}</p>`):""}
-  ${et("Ta trace",s.minExo?15:0,`<label>Ce que tu retiens, avec tes mots et sans regarder<textarea id="note" data-s="${esc(id)}" ${pret?"":"disabled"}>${esc(e.note)}</textarea></label><div class="rang"><button type="button" data-a="obsidian" data-v="${esc(id)}">Copier ma note pour Obsidian</button></div>
-   ${e.fini?`<div class="rang"><button type="button" data-a="rouvrir" data-v="${esc(id)}">Rouvrir la séance</button></div>`:`<label class="coche"><input type="checkbox" id="sansia" ${e.sansIA?"checked":""}> J'ai fait cette séance sans IA</label><div class="rang"><button type="button" class="fort" data-a="terminer" data-v="${esc(id)}" ${pret?"":"disabled"}>Terminer la séance</button></div>`}`)}
-  <div class="rang" style="justify-content:space-between;border-top:1px solid var(--trait);padding-top:18px">${k>0?`<a href="#s-${esc(l[k-1].id)}">Précédente : ${esc(l[k-1].titre)}</a>`:"<span></span>"}${k<l.length-1?`<a href="#s-${esc(l[k+1].id)}">Suivante : ${esc(l[k+1].titre)}</a>`:""}</div>
-  </div></section>`}
+  const e=S.seances[id]||{},E=etapes(s),i=Math.max(0,Math.min(E.length-1,vus["e:"+id]??(e.fini?0:Number(e.etape)||0))),x=E[i];
+  return `<section class="bande champ etroit${i?" court":""}"><div class="pile"><p class="petit"><a href="#programme">${esc(s.m.nom)}</a>${duree(s)?", environ "+hm(duree(s)):""}</p><h1>${esc(s.titre)}</h1>${i===0&&s.objectifs?.length?`<p>À la fin, tu sauras :</p><ul class="objectifs">${s.objectifs.map(o=>`<li>${esc(o)}</li>`).join("")}</ul>`:""}
+  ${E.length>1?`<ol class="pas" aria-label="Étapes de la séance">${E.map((y,k)=>`<li><button type="button" data-a="etape" data-v="${esc(id)}" data-i="${k}" class="${k<i?"passe":""}" ${k===i?'aria-current="step"':""}>${y.n}</button></li>`).join("")}</ol>`:""}</div></section>
+  <section class="bande etroit"><div class="corps"><div class="rang entre"><h2>${x.n}</h2>${x.m?`<span class="petit">environ ${hm(x.m)}</span>`:""}</div>${x.h}
+  <div class="suite">${i>0?`<button type="button" data-a="etape" data-v="${esc(id)}" data-i="${i-1}">Retour</button>`:id===prochaine()?.id||e.fini?"<span></span>":`<button type="button" class="lien" data-a="choisir" data-v="${esc(id)}">En faire ma prochaine séance</button>`}
+  ${i<E.length-1?`<button type="button" class="fort" data-a="etape" data-v="${esc(id)}" data-i="${i+1}">Continuer : ${E[i+1].n}</button>`:e.fini?`<a class="bouton fort" href="#semaine">Revenir à l'accueil</a>`:`<button type="button" class="fort" data-a="terminer" data-v="${esc(id)}" ${pret?"":"disabled"}>Terminer la séance</button>`}</div></div></section>`}
 
 /* ---------- révision et test ---------- */
 const PAS=[0,1,3,7,21,60];
@@ -120,19 +133,23 @@ function noter(cle,juste){const c=S.cartes[cle]||{b:0,ok:0,ko:0};if(juste&&c.vu=
   return ecrire("cartes",cle,{b,due:plus(juste?PAS[b]:1),ok:(c.ok||0)+(juste?1:0),ko:(c.ko||0)+(juste?0:1),vu:jour()})}
 let paquet=null;
 function pRevision(){if(!paquet&&pret)paquet=dues().slice(0,20).map(x=>x.s.id+"-"+x.i);
-  const p=paquet||[],reste=p.filter(k=>vus["q:"+k]==null),tot=Object.keys(S.cartes).length,forts=Object.values(S.cartes).filter(c=>c.b>=4).length;
+  const p=(paquet||[]).filter(k=>laQuestion(k).q),tot=Object.keys(S.cartes).length,forts=Object.values(S.cartes).filter(c=>c.b>=4).length;
   const demain=Object.values(S.cartes).map(c=>c.due).filter(x=>x>jour()).sort()[0];
-  return `<section class="bande champ"><div class="pile"><h1>${reste.length?`${reste.length} question${reste.length>1?"s":""} à revoir`:p.length?"Révision terminée":"Rien à revoir aujourd'hui"}</h1><p>${tot?`${tot} question${tot>1?"s":""} dans ton paquet, dont ${forts} bien ancrée${forts>1?"s":""}.${demain?` Prochain passage le ${esc(beau(demain))}.`:""}`:"Ton paquet est vide. Il se remplit quand tu réponds au quiz d'une séance."}</p>
-  ${reste.length?"":`<div class="rang"><a class="bouton fort" href="${prochaine()?"#s-"+esc(prochaine().id):"#programme"}">Ouvrir ma prochaine séance</a>${dues().length?`<button type="button" data-a="encore">Continuer avec ${dues().length} autre${dues().length>1?"s":""}</button>`:""}</div>`}</div></section>
-  ${p.length?`<section class="bande"><div>${p.map(k=>{const j=k.lastIndexOf("-"),s=trouve(k.slice(0,j)),q=s?.quiz?.[+k.slice(j+1)];return q?`<p class="petit">${esc(s.titre)}</p>`+question(q,k,"revision"):""}).join("")}</div></section>`:""}`}
+  const bilan=`<p>${tot?`${tot} question${tot>1?"s":""} dans ton paquet, dont ${forts} bien ancrée${forts>1?"s":""}.${demain?` Prochain passage le ${esc(beau(demain))}.`:""}`:"Ton paquet est vide. Il se remplit quand tu réponds au quiz d'une séance."}</p>
+   <div class="rang">${dues().length&&p.length?`<button type="button" class="fort" data-a="encore">Continuer avec ${dues().length} autre${dues().length>1?"s":""}</button>`:""}<a class="bouton ${dues().length&&p.length?"":"fort"}" href="${prochaine()?"#s-"+esc(prochaine().id):"#programme"}">Ouvrir ma prochaine séance</a></div>`;
+  return p.length?`<section class="bande etroit"><div class="corps"><h1>Révision</h1>${serie("revision",p,bilan)}</div></section>`:`<section class="bande champ etroit"><div class="pile"><h1>Rien à revoir aujourd'hui</h1>${bilan}</div></section>`}
 let test=null;
-function pTest(){const base=window.MODULES.filter(m=>m.id!=="rm"),te=S.reglages.test;
-  if(!test&&te)return `<section class="bande champ"><div class="pile"><h1>Ce que dit ton test</h1><p>Fait le ${esc(beau(te.date))}. Une seule question par séance : c'est une boussole, pas une note. Même « à survoler », garde l'exercice.</p><div><button type="button" data-a="refaire">Refaire le test</button></div></div></section>
-   <section class="bande"><div>${base.map(m=>{const o=m.seances.filter(s=>te.res?.[s.id]).length;return `<div class="formation"><div><h2>${esc(m.nom)}</h2><p>${o} sur ${m.seances.length}</p></div><ul class="liste">${m.seances.map(s=>`<li><a href="#s-${esc(s.id)}">${esc(s.titre)}</a><span class="petit">${te.res?.[s.id]?"à survoler":"à reprendre"}</span></li>`).join("")}</ul></div>`}).join("")}</div></section>`;
-  test=test||{};const n=Object.keys(test).length,t=base.flatMap(m=>m.seances).length;
-  return `<section class="bande champ"><div class="pile"><h1>Test de départ</h1><p>${t} questions, sans rien chercher. « Je ne sais plus » est une réponse honnête et utile. Les corrigés viendront avec les séances.</p></div></section>
-  <section class="bande"><div>${base.map(m=>`<h2 style="margin:26px 0 16px">${esc(m.nom)}</h2>`+m.seances.map(s=>{const q=s.quiz[0],r=test[s.id];return `<fieldset class="q"><legend>${esc(q.q)}</legend><div class="choix">${[...ordre(q,"t"+s.id),-1].map(i=>`<button type="button" data-a="reptest" data-v="${esc(s.id)}" data-i="${i}" aria-pressed="${r===i}" ${r===i?'style="background:var(--encre);color:var(--fond)"':""}>${i<0?"Je ne sais plus":esc(q.c[i])}</button>`).join("")}</div></fieldset>`}).join("")).join("")}
-  <div class="rang"><button type="button" class="fort" id="b-test" data-a="fintest" ${n<t||!pret?"disabled":""}>Voir mon résultat</button><span class="petit" id="n-test">${n} réponse${n>1?"s":""} sur ${t}</span></div></div></section>`}
+const questionsTest=()=>window.MODULES.filter(m=>m.id!=="rm").flatMap(m=>m.seances.map(s=>({m,s,q:s.quiz[0]})));
+const testEnCours=()=>test||S.reglages.testEnCours?.rep||null;
+function pTest(){const T=questionsTest(),te=S.reglages.test,rep=testEnCours();
+  if(!rep&&te){const base=window.MODULES.filter(m=>m.id!=="rm"),ok=Object.values(te.res||{}).filter(Boolean).length;return `<section class="bande champ"><div class="pile"><h1>${ok} sur ${Object.keys(te.res||{}).length} : voilà d'où tu pars</h1><p>Test du ${esc(beau(te.date))}. Une seule question par séance : c'est une boussole, pas une note. Même « à survoler », garde l'exercice.</p><div><button type="button" data-a="refaire">Refaire le test</button></div></div></section>
+   <section class="bande"><div>${base.map(m=>{const o=m.seances.filter(s=>te.res?.[s.id]).length;return `<div class="formation"><div class="pile" style="gap:8px;align-content:start"><h2>${esc(m.nom)}</h2><div class="jauge" role="img" aria-label="${o} sur ${m.seances.length}"><i style="width:${100*o/m.seances.length}%"></i></div><p class="petit">${o} sur ${m.seances.length}</p></div><ul class="liste">${m.seances.map(s=>`<li><a href="#s-${esc(s.id)}">${esc(s.titre)}</a><span class="petit">${te.res?.[s.id]?"à survoler":"à reprendre"}</span></li>`).join("")}</ul></div>`}).join("")}</div></section>`}
+  const R=rep||{},n=Object.keys(R).length,libre=T.findIndex(x=>R[x.s.id]==null),i=vus["i:test"]??(libre<0?T.length:libre),x=T[i];
+  if(!n&&vus["i:test"]==null)return `<section class="bande champ etroit"><div class="pile"><h1>Test de départ</h1><p>${T.length} questions, une à la fois, sans rien chercher. Compte vingt minutes. Tu peux t'arrêter et reprendre plus tard.</p><p>« Je ne sais plus » est une bonne réponse : elle dit au programme où t'aider. Les corrigés viendront avec les séances.</p><div><button type="button" class="fort" data-a="allerTest" data-i="0" ${pret?"":"disabled"}>Commencer</button></div></div></section>`;
+  if(!x)return `<section class="bande etroit"><div class="corps">${avance(n,T.length,`${n} réponses sur ${T.length}`)}<h1>${n<T.length?"Il manque des réponses":"C'est fini"}</h1><p>${n<T.length?"Reviens aux questions sans réponse avant de voir ton résultat.":"Regarde maintenant ce qui est resté, formation par formation."}</p><div class="suite"><button type="button" data-a="allerTest" data-i="${T.length-1}">Retour</button>${n<T.length?`<button type="button" class="fort" data-a="allerTest" data-i="${libre}">Répondre à la question ${libre+1}</button>`:`<button type="button" class="fort" data-a="fintest" ${pret?"":"disabled"}>Voir mon résultat</button>`}</div></div></section>`;
+  const r=R[x.s.id];
+  return `<section class="bande etroit"><div class="corps"><h1 class="cache">Test de départ</h1>${avance(n,T.length,`Question ${i+1} sur ${T.length}, ${esc(x.m.nom)}`)}<fieldset class="q"><legend>${esc(x.q.q)}</legend><div class="choix">${[...ordre(x.q,"t"+x.s.id),-1].map((o,z)=>`<button type="button" data-a="reptest" data-v="${esc(x.s.id)}" data-i="${o}" aria-pressed="${r===o}"><span class="touche" aria-hidden="true">${z+1}</span>${o<0?"Je ne sais plus":esc(x.q.c[o])}</button>`).join("")}</div></fieldset>
+  <div class="suite">${i>0?`<button type="button" data-a="allerTest" data-i="${i-1}">Retour</button>`:te&&!n?`<button type="button" data-a="garderTest">Garder mon ancien résultat</button>`:"<span></span>"}${r!=null?`<button type="button" class="fort" data-a="allerTest" data-i="${i+1}">Suivante</button>`:`<span class="petit" style="align-self:center">Choisis une réponse pour continuer.</span>`}</div></div></section>`}
 
 /* ---------- bibliothèque ---------- */
 const F={t:"",m:"",c:""};let sample=null,web=false,trouvailles=null,cherche="";
@@ -160,7 +177,7 @@ const LANGUES={fr:"en français",en:"en anglais"};
 function ouTrouver(b){const v=window.BIBLIOTHEQUES?.livres?.[b.isbn],pres=v?v.proches.map(x=>x.nom+(x.km!=null?` (${x.km} km)`:"")):b.ou||[],tot=v?v.total:b.total;
   return `${b.gratuit?`<p><a href="${lien(b.gratuit)}" target="_blank" rel="noopener"><b>Version gratuite en ligne</b></a></p>`:""}${pres.length?`<p><b>À emprunter près de toi</b><br>${pres.map(esc).join("<br>")}</p>`:tot?`<p><b>Pas à proximité</b><br>${tot} bibliothèque${tot>1?"s l'ont":" l'a"} en France. Demande un prêt entre bibliothèques.</p>`:""}${lien(v?.url||b.sudoc)?`<p class="petit"><a href="${lien(v?.url||b.sudoc)}" target="_blank" rel="noopener">Voir la notice du Sudoc</a></p>`:""}`}
 function pLectures(){const g=F.l||"livre",n=nouvelles(),ok=x=>!F.lm||x.module===F.lm;
-  const onglet=(v,t)=>`<button type="button" data-a="onglet" data-v="${v}" aria-pressed="${g===v}" ${g===v?'style="background:var(--encre);color:var(--fond)"':""}>${t}</button>`;
+  const onglet=(v,t)=>`<button type="button" data-a="onglet" data-v="${v}" aria-pressed="${g===v}">${t}</button>`;
   const L=lectures(g).filter(ok),nom=m=>formations().find(x=>x.id===m)?.nom||"";
   const corps=g==="veille"?(n.length?n.filter(ok).map(t=>`<article class="livre"><div class="pile" style="gap:6px;align-content:start"><h3><a href="${lien(t.url)}" target="_blank" rel="noopener">${esc(t.titre)}</a></h3><p class="petit">${esc([t.genre==="livre"?"Livre":"",t.auteurs,t.revue,beau(t.date)].filter(Boolean).join(", "))}</p><p class="petit">Proposé pour : ${esc((t.raisons||[]).join(", "))}</p>${t.resume?`<details><summary>Résumé</summary><p>${esc(t.resume)}</p></details>`:""}</div><div class="pile" style="gap:8px;align-content:start"><p><b>${esc(t.theme)}</b></p>${lien(t.libre)?`<p><a href="${lien(t.libre)}" target="_blank" rel="noopener">Texte en accès libre</a></p>`:""}<button type="button" data-a="garderLecture" data-v="${esc(t.id)}">Garder</button><button type="button" class="lien" data-a="ecarter" data-v="${esc(t.id)}">Écarter</button></div></article>`).join(""):`<p>Aucune nouvelle proposition. L'agent passe chaque lundi matin.</p>`)
   :g==="livre"?L.map(b=>`<article class="livre"><div class="pile" style="gap:6px;align-content:start"><h3>${esc(b.titre)}</h3><p class="petit">${esc([b.auteurs,b.annee,LANGUES[b.langue]].filter(Boolean).join(", "))}</p><p>${esc(b.pourquoi)}</p>${maNote(b.id)}</div><div class="pile" style="gap:8px;align-content:start">${ouTrouver(b)}<p class="petit">${esc(b.quand||nom(b.module))}</p>${champs(b.id,[["","À lire"],["emprunte","Emprunté"],["cours","En cours"],["fini","Lu"]])}${etatLu(b.id)==="emprunte"?`<label>À rendre le<input type="date" id="re-${esc(b.id)}" data-c="retour" data-v="${esc(b.id)}" value="${esc(S.suivi[b.id].retour)}"></label>`:""}${b.perso?`<div><button class="lien" type="button" data-a="sup" data-c="lectures" data-v="${esc(b.id)}">Retirer</button></div>`:""}</div></article>`).join("")
@@ -191,6 +208,7 @@ function rendre(){const h=route();vue.innerHTML=h.startsWith("s-")?pSeance(h.sli
   const o=h.startsWith("s-")||h==="test"?"programme":h;document.querySelectorAll(".tete nav a").forEach(a=>a.getAttribute("href")==="#"+o?a.setAttribute("aria-current","page"):a.removeAttribute("aria-current"));
   if(!pret&&!sansBase)etat("Chargement…");
   if(h!==page){page=h;scrollTo(0,0)}}
+const remonte=()=>{scrollTo(0,0);vue.focus({preventScroll:true})};
 const champActif=()=>/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName||"")&&vue.contains(document.activeElement);
 let arendre=false;const redessine=()=>{if(champActif())arendre=true;else rendre()};
 vue.addEventListener("focusout",()=>setTimeout(()=>{if(arendre&&!champActif()){arendre=false;rendre()}},250));
@@ -217,16 +235,19 @@ const A={
   aller:v=>$(v)?.scrollIntoView(),
   choisir:v=>{maj("reglages","general",{prochaine:v});rendre()},
   corriger:v=>{vus["c:"+v]=!vus["c:"+v];vider();rendre()},
-  terminer:v=>{vider();const s=$("sansia").checked;maj("seances",v,{fini:jour(),sansIA:s});location.hash="#semaine"},
+  terminer:v=>{vider();const s=$("sansia").checked;maj("seances",v,{fini:jour(),sansIA:s,etape:0});delete vus["e:"+v];location.hash="#semaine"},
   rouvrir:v=>{maj("seances",v,{fini:null});rendre()},
   obsidian:(v,b)=>{vider();const s=trouve(v),e=S.seances[v]||{};copier(`# ${s.titre}\n\n${e.note||""}\n${e.tentative?`\n## Ma tentative\n\n\`\`\`\n${e.tentative}\n\`\`\`\n`:""}`,b,"Note copiée")},
-  rep:(v,b)=>{if(!pret&&!sansBase)return;const i=+b.dataset.i;vus["q:"+v]=i;noter(v,i===0);const f=b.closest("fieldset"),j=v.lastIndexOf("-"),q=trouve(v.slice(0,j)).quiz[+v.slice(j+1)];
-    if(b.dataset.m==="revision"&&(paquet||[]).every(k=>vus["q:"+k]!=null)){rendre();return}f.outerHTML=question(q,v,b.dataset.m)},
-  encore:()=>{paquet.forEach(k=>delete vus["q:"+k]);paquet=null;rendre()},
-  reptest:(v,b)=>{test[v]=+b.dataset.i;for(const x of b.parentElement.children){const s=x===b;x.setAttribute("aria-pressed",s);x.style.cssText=s?"background:var(--encre);color:var(--fond)":""}
-    const n=Object.keys(test).length,t=window.MODULES.filter(m=>m.id!=="rm").flatMap(m=>m.seances).length;$("n-test").textContent=`${n} réponse${n>1?"s":""} sur ${t}`;$("b-test").disabled=n<t||!pret},
-  fintest:()=>{const res={};for(const k in test)res[k]=test[k]===0;ecrire("reglages","test",{date:jour(),res});test=null;page="";rendre()},
-  refaire:()=>{test={};page="";rendre()},
+  rep:(v,b)=>{if(!pret&&!sansBase)return;const i=+b.dataset.i,n=b.dataset.n;vus["q:"+v]=i;vus["i:"+n]=[...(n==="revision"?paquet:trouve(n).quiz.map((_,k)=>n+"-"+k))].indexOf(v);noter(v,i===0);rendre();$("b-suite")?.focus({preventScroll:true});$("b-suite")?.scrollIntoView({block:"nearest"})},
+  questionSuivante:(v,b)=>{vus["i:"+v]=+b.dataset.i;rendre();remonte()},
+  encore:()=>{paquet.forEach(k=>delete vus["q:"+k]);paquet=null;delete vus["i:revision"];rendre();remonte()},
+  etape:(v,b)=>{vider();const i=+b.dataset.i;vus["e:"+v]=i;if(pret&&!fini(v)&&(S.seances[v]?.etape||0)!==i)maj("seances",v,{etape:i});rendre();remonte()},
+  allerTest:(_,b)=>{vus["i:test"]=+b.dataset.i;rendre();remonte()},
+  reptest:(v,b)=>{test={...(testEnCours()||{}),[v]:+b.dataset.i};if(pret)ecrire("reglages","testEnCours",{rep:test});const T=questionsTest(),i=T.findIndex(x=>x.s.id===v);vus["i:test"]=i;rendre();
+    setTimeout(()=>{if(route()==="test"&&vus["i:test"]===i){vus["i:test"]=i+1;rendre();remonte()}},260)},
+  fintest:()=>{const res={},R=testEnCours();for(const k in R)res[k]=R[k]===0;ecrire("reglages","test",{date:jour(),res});ecrire("reglages","testEnCours",null);test=null;delete vus["i:test"];rendre();remonte()},
+  garderTest:()=>{test=null;delete vus["i:test"];if(S.reglages.testEnCours)ecrire("reglages","testEnCours",null);rendre();remonte()},
+  refaire:()=>{test={};vus["i:test"]=0;rendre();remonte()},
   idee:v=>{const x=window.IDEES[v];$("f-nom").value=x.nom;$("f-but").value=x.but;$("f-seances").focus()},
   sup:(v,b)=>sur(b,()=>{ecrire(b.dataset.c,v,null);rendre()}),
   supForm:(v,b)=>sur(b,()=>{ecrire("formations",v,null);rendre()}),
@@ -261,6 +282,17 @@ const FO={
     if(z()){z().innerHTML=pTrouv();$("b-ch").disabled=false}}
 };
 vue.addEventListener("submit",e=>{e.preventDefault();const f=e.target;if(!pret)return avis("Ta progression n'est pas encore chargée. Attends quelques secondes.");FO[f.dataset.f](f.dataset.v);if(f.dataset.f!=="chercher"){document.activeElement?.blur();rendre()}});
+
+/* ---------- clavier : 1 à 5 pour répondre, Entrée pour la question suivante ---------- */
+document.addEventListener("keydown",e=>{if(e.ctrlKey||e.metaKey||e.altKey||e.repeat||champActif())return;
+  const b=/^[1-9]$/.test(e.key)?vue.querySelectorAll(".choix button:not(:disabled)")[+e.key-1]
+    :e.key==="Enter"&&!/^(BUTTON|A|SUMMARY|SELECT)$/.test(document.activeElement?.tagName||"")?$("b-suite")||vue.querySelector("[data-a=allerTest].fort"):null;
+  if(b){e.preventDefault();b.click()}});
+
+/* ---------- apparence ---------- */
+const teinte=()=>document.querySelector("meta[name=theme-color]")?.setAttribute("content",getComputedStyle(document.documentElement).getPropertyValue("--fond").trim());
+$("look").value=document.documentElement.dataset.look;if(!$("look").value)$("look").value=document.documentElement.dataset.look="clair";teinte();
+$("look").onchange=e=>{document.documentElement.dataset.look=e.target.value;teinte();try{localStorage.setItem("atelier-look",e.target.value)}catch(_){}};
 
 /* ---------- chronomètre ---------- */
 function ajTemps(m,j=jour()){const t=S.temps[j]||{min:0};return ecrire("temps",j,{min:(Number(t.min)||0)+m})}
