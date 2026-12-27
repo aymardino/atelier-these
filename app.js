@@ -22,19 +22,20 @@ function contenu(){const cle=[window.MODULES,window.LECTURES,window.ANGLAIS,wind
   const fr={modules:window.MODULES,ressources:window.RESSOURCES,idees:window.IDEES,livres:window.LECTURES?.livres||[],articles:window.LECTURES?.articles||[]},A=window.ANGLAIS;
   if(window.Langue.code!=="en"||!A)return courant=fr;
   const mots=x=>{const y={...x};for(const k of["certif","quand","format","volet"])if(A.mots[y[k]])y[k]=A.mots[y[k]];
-    for(const k of["auteurs","par"])if(y[k])y[k]=y[k].replace(/ et (?=[A-ZÀ-Ý])/g," and ").replace(", sur FUN",", on FUN");
+    for(const k of["auteurs","par"])if(y[k])y[k]=y[k].replace(/ et (?=[A-ZÀ-Ý])/g," and ").replace(/, sur (FUN|Coursera)$/,", on $1");
     y.titre=y.titre.replace(/, (\d)e édition/,(_,n)=>", "+n+(n==="2"?"nd":n==="3"?"rd":"th")+" edition").replace(/, édition (\d+)/,", $1 edition");return y};
-  return courant={modules:fr.modules.map(m=>({...m,...A.modules[m.id],seances:m.seances.map(s=>{const a=A.seances[s.id];return a?{...s,...a,quiz:a.quiz.length===s.quiz.length?a.quiz:s.quiz,cours:s.cours.map((c,i)=>Array.isArray(c)?[c[0],a.cours[i]||c[1],...c.slice(2)]:c)}:s})})),
+  return courant={modules:fr.modules.map(m=>({...m,...A.modules[m.id],seances:m.seances.map(s=>{const a=A.seances[s.id];return a?{...s,...a,quiz:a.quiz.length===s.quiz.length?a.quiz:s.quiz,table:s.table&&{...s.table,titre:a.tableTitre||s.table.titre,lignes:a.tableLignes||s.table.lignes},cours:s.cours.map((c,i)=>Array.isArray(c)?[c[0],a.cours[i]||c[1],...c.slice(2)]:c)}:s})})),
     ressources:fr.ressources.map(x=>mots({...x,...A.ressources[x.id]})),idees:fr.idees.map((x,i)=>A.idees[i]||x),
     livres:fr.livres.map(x=>mots({...x,...A.lectures[x.id]})),articles:fr.articles.map(x=>mots({...x,...A.lectures[x.id]}))}}
 const formations=()=>[...contenu().modules,...Object.entries(S.formations).map(([id,f])=>({...f,id,perso:true,court:f.court||f.nom,seances:Array.isArray(f.seances)?f.seances:[]})).sort((a,b)=>(a.cree||"").localeCompare(b.cree||""))];
 const toutes=()=>formations().flatMap(m=>m.seances.map(s=>({...s,m})));
 const trouve=id=>toutes().find(s=>s.id===id);
-const duree=s=>s.minExo?45+(s.cours||[]).reduce((a,c)=>a+(Number(c[2])||0),0)+s.minExo:Number(s.min)||0;
+const duree=s=>s.minExo?(s.bref?10:45)+(s.cours||[]).reduce((a,c)=>a+(Number(c[2])||0),0)+s.minExo:Number(s.min)||0;
 const reg=()=>S.reglages.general||{};
 const objectif=()=>Number(reg().objectif)||210;
 const fini=id=>!!S.seances[id]?.fini;
-const prochaine=()=>{const p=reg().prochaine;const l=toutes();return l.find(s=>s.id===p&&!fini(p))||l.find(s=>!fini(s.id))};
+const prochaine=()=>{const p=reg().prochaine;const l=toutes();return l.find(s=>s.id===p&&!fini(p))||l.find(s=>!fini(s.id)&&!s.m.parallele)};
+const prochainOral=()=>toutes().find(s=>s.m.parallele&&!fini(s.id));
 /* Livres et articles : ceux du programme, plus ceux ajoutés à la main ou gardés parmi les trouvailles. */
 const lectures=genre=>[...contenu()[genre==="livre"?"livres":"articles"],...Object.entries(S.lectures).filter(([,x])=>x.genre===genre).map(([id,x])=>({...x,id,perso:true}))];
 const etatLu=id=>S.suivi[id]?.etat||"";
@@ -77,6 +78,7 @@ function pSemaine(){const s=prochaine(),n=toutes().filter(x=>fini(x.id)).length,
   <div><h3>Questions à revoir</h3><span class="gros">${d}</span><p class="petit">${d?"Compte une minute par question.":"Les questions de tes quiz reviennent ici au bon moment."}</p><div><a class="bouton" href="#revision">${d?"Réviser maintenant":"Voir la révision"}</a></div></div>
   <div><h3>Test de départ</h3>${tc?`<span class="gros">${tc} sur ${questionsTest().length}</span><p class="petit">Tes réponses sont gardées.</p><div><a class="bouton" href="#test">Reprendre le test</a></div>`:te?`<span class="gros">${Object.values(te.res||{}).filter(Boolean).length} sur ${Object.keys(te.res||{}).length}</span><p class="petit">Fait le ${esc(beau(te.date))}.</p><div><a class="bouton" href="#test">Voir le détail</a></div>`:`<p>26 questions pour savoir ce qui est resté et ce qui est à reprendre. Aucune note à atteindre.</p><div><a class="bouton" href="#test">Faire le test</a></div>`}</div>
   </div></section>
+  ${(o=>o&&o.id!==s?.id?`<section class="bande bas"><div class="pile"><h2>À l'oral, un peu chaque semaine</h2><p><b>${esc(o.titre)}</b><br>${esc(o.m.nom)}, environ ${hm(duree(o))}. ${esc(o.m.but)}</p><div class="rang"><a class="bouton" href="#s-${esc(o.id)}">Ouvrir la séance d'oral</a></div></div></section>`:"")(prochainOral())}
   ${blocLire(s)}
   <section class="bande bas"><div class="pile"><h2>Pendant une séance, tu travailles sans IA</h2><ul class="regles">
   <li><b>Page blanche d'abord</b>Écris ta tentative avant de voir la correction. Le site la garde cachée jusque-là.</li>
@@ -92,8 +94,8 @@ function blocLire(s){const a=lectures("article"),n=a.find(x=>etatLu(x.id)==="cou
 
 /* ---------- page Mes formations ---------- */
 function pProgramme(){const cur=prochaine()?.id,te=S.reglages.test?.res||{};
-  return `<section class="bande champ"><div class="pile"><h1>Mes formations</h1><p>Huit formations écrites pour ta thèse, à suivre dans l'ordre ou non : rien n'est verrouillé. Elles ne donnent pas de certificat. Pour cela, passe par la page <a href="#cours">Cours</a>.</p><div class="rang"><a class="bouton" href="#test">Test de départ</a><button type="button" data-a="aller" data-v="nouvelle">Créer une formation</button></div></div></section>
-  <section class="bande"><div>${formations().map(m=>{const f=m.seances.filter(s=>fini(s.id)).length;return `<div class="formation"><div class="pile" style="align-content:start;gap:6px"><h2>${esc(m.nom)}</h2><p>${esc(m.but)}</p><p class="petit">${f} sur ${m.seances.length} terminée${f>1?"s":""}${m.seances.some(duree)?", "+hm(m.seances.reduce((a,s)=>a+duree(s),0))+" au total":""}</p>${m.perso?`<div class="rang"><button class="lien" type="button" data-a="supForm" data-v="${esc(m.id)}">Supprimer cette formation</button></div>`:""}</div>
+  return `<section class="bande champ"><div class="pile"><h1>Mes formations</h1><p>Des formations écrites pour ta thèse, à suivre dans l'ordre ou non : rien n'est verrouillé. Elles ne donnent pas de certificat. Pour cela, passe par la page <a href="#cours">Cours</a>.</p><div class="rang"><a class="bouton" href="#test">Test de départ</a><button type="button" data-a="aller" data-v="nouvelle">Créer une formation</button></div></div></section>
+  <section class="bande"><div>${formations().map(m=>{const f=m.seances.filter(s=>fini(s.id)).length;return `<div class="formation"><div class="pile" style="align-content:start;gap:6px"><h2>${esc(m.nom)}</h2><p>${esc(m.but)}</p><p class="petit">${f} sur ${m.seances.length} terminée${f>1?"s":""}${m.seances.some(duree)?", "+hm(m.seances.reduce((a,s)=>a+duree(s),0))+" au total":""}</p>${m.parallele?"<p class=\"petit\">À suivre en parallèle des autres, une séance courte à la fois.</p>":""}${m.perso?`<div class="rang"><button class="lien" type="button" data-a="supForm" data-v="${esc(m.id)}">Supprimer cette formation</button></div>`:""}</div>
   <div><ul class="liste">${m.seances.map(s=>`<li><span class="puce ${ouVas(s.id,cur)}" aria-hidden="true"></span><a href="#s-${esc(s.id)}">${esc(s.titre)}</a><span class="petit">${fini(s.id)?"terminée":s.id===cur?"prochaine":s.id in te?(te[s.id]?"à survoler d'après le test":"à reprendre d'après le test"):duree(s)?hm(duree(s)):""}</span></li>`).join("")}</ul>
   ${m.perso?`<form class="rang" data-f="ajSeance" data-v="${esc(m.id)}" style="margin-top:12px"><input id="aj-${esc(m.id)}" aria-label="Titre de la nouvelle séance" placeholder="Titre d'une nouvelle séance" style="flex:1 1 220px;width:auto" required><button>Ajouter la séance</button></form>`:""}</div></div>`}).join("")}</div></section>
   <section class="bande bas" id="nouvelle"><div class="pile"><h2>Créer une formation</h2><p>Donne-lui un nom et une séance par ligne. Tu pourras écrire tes notes dans chacune. Pour une formation complète, avec fiches, exercices et quiz, demande-la à Claude dans ton projet : il l'ajoutera ici.</p>
@@ -120,16 +122,24 @@ const colore=c=>c.split(/("""[\s\S]*?"""|"[^"\n]*"|'[^'\n]*'|#[^\n]*|\b[A-Za-z_]
 function pCoursLigne(c){if(c&&!Array.isArray(c))c=[null,c.titre,c.min,c.url,c.note];const[r,quoi,min,url]=c;if(r==="#test")return `<li><a href="#test">${esc(quoi)}</a><span class="petit">${hm(min)}</span></li>`;
   const R=ressources().find(x=>x.id===r),u=lien(url||R?.url);
   return `<li><span style="flex:1 1 300px">${u?`<a href="${u}" target="_blank" rel="noopener"><b>${esc(R?.titre||quoi)}</b></a>`:`<b>${esc(R?.titre||quoi)}</b>`}${R?`<br>${esc(quoi)}`:c[4]?`<br>${esc(c[4])}`:""}</span><span class="petit">${min?"environ "+hm(min):""}${R&&R.langue==="en"?(min?", ":"")+"en anglais":""}</span></li>`}
+/* S'enregistrer et se réécouter. Le son reste dans la page : il n'est ni gardé, ni envoyé. */
+let prise=null;                                      // enregistrement en cours : {id,rec,debut}
+const mots=t=>t.trim().split(/\s+/).length,mmss=s=>Math.floor(s/60)+":"+String(Math.round(s%60)).padStart(2,"0");
+function micro(s){const a=vus["a:"+s.id],n=s.lire?mots(s.lire):0;
+  return `${s.lire?`<div class="pan"><p class="alire" lang="${s.lireLangue||"fr"}" data-perso>${esc(s.lire)}</p></div>`:""}<div class="micro"><div class="rang"><button type="button" id="b-micro" data-a="micro" data-v="${esc(s.id)}" class="${prise?.id===s.id?"fort":""}">${prise?.id===s.id?"Arrêter":a?"Recommencer l'enregistrement":"M'enregistrer"}</button><span class="petit" id="t-micro">${prise?.id===s.id?"":`Durée visée : ${s.oral} min`}</span></div>
+  ${a?`<audio controls src="${a.url}"></audio><p>${s.lire?`Tu as lu ${n} mots en ${mmss(a.sec)}, soit ${Math.round(n*60/a.sec)} mots par minute.`:`Durée : ${mmss(a.sec)}. Compte les mots d'une minute pour connaître ton débit.`}</p>`:""}<p class="petit">L'enregistrement reste sur cette page et disparaît quand tu la fermes.</p></div>`}
+function lacher(){if(!prise)return;const p=prise;prise=null;clearInterval(p.h);p.rec.ondataavailable=p.rec.onstop=null;try{p.rec.stop()}catch(_){}p.flux.getTracks().forEach(t=>t.stop())}
+
 function etapes(s){const id=s.id,e=S.seances[id]||{},ok=(e.tentative||"").trim().length>=40,vu=vus["c:"+id],d=dues().length;
   const cles=(s.quiz||[]).map((_,i)=>id+"-"+i),min=s.cours?.reduce((a,c)=>a+(Number(Array.isArray(c)?c[2]:c.min)||0),0);
   return [
-  s.minExo&&{n:"Rappel",m:20,h:d?`<p>Commence par ce que tu as déjà appris : ${d} question${d>1?"s":""} t'attend${d>1?"ent":""}.</p><div><a class="bouton" href="#revision">Réviser d'abord</a></div>`:"<p>Rien à réviser aujourd'hui. Prends cinq minutes pour redire à voix haute ce que tu as retenu de la dernière séance.</p>"},
-  s.fiche?.length&&{n:"L'essentiel",m:0,h:`<div class="fiche">${s.fiche.map(p=>`<p>${esc(p)}</p>`).join("")}</div>${s.code?`<h3>L'exemple</h3><pre tabindex="0" aria-label="Exemple de code">${colore(s.code)}</pre><p class="petit">Lis-le, cache-le, puis retape-le de mémoire.</p>`:""}`},
+  s.minExo&&!s.bref&&{n:"Rappel",m:20,h:d?`<p>Commence par ce que tu as déjà appris : ${d} question${d>1?"s":""} t'attend${d>1?"ent":""}.</p><div><a class="bouton" href="#revision">Réviser d'abord</a></div>`:"<p>Rien à réviser aujourd'hui. Prends cinq minutes pour redire à voix haute ce que tu as retenu de la dernière séance.</p>"},
+  s.fiche?.length&&{n:"L'essentiel",m:0,h:`<div class="fiche">${s.fiche.map(p=>`<p>${esc(p)}</p>`).join("")}</div>${s.code?`<h3>L'exemple</h3><pre tabindex="0" aria-label="Exemple de code">${colore(s.code)}</pre><p class="petit">Lis-le, cache-le, puis retape-le de mémoire.</p>`:""}${s.table?`<table><thead><tr>${s.table.titre.map(t=>`<th scope="col">${esc(t)}</th>`).join("")}</tr></thead><tbody data-perso>${s.table.lignes.map(l=>`<tr>${l.map(t=>`<td>${esc(t)}</td>`).join("")}</tr>`).join("")}</tbody></table>`:""}`},
   s.cours?.length&&{n:"Cours",m:min,h:`<ul class="liste">${s.cours.map(pCoursLigne).join("")}</ul>`},
-  s.exo&&{n:"Exercice",m:s.minExo,h:`<p style="font-size:18px">${esc(s.exo)}</p><label>Ta tentative, sans IA<textarea id="tentative" data-s="${esc(id)}" ${pret?"":"disabled"} style="min-height:240px;font-family:ui-monospace,Consolas,monospace;font-size:15px" spellcheck="false">${esc(e.tentative)}</textarea></label>
+  s.exo&&{n:"Exercice",m:s.minExo,h:`<p style="font-size:18px">${esc(s.exo)}</p>${s.oral?micro(s):""}<label>${s.oral?"Ce que tu as entendu":"Ta tentative, sans IA"}<textarea id="tentative" data-s="${esc(id)}" ${pret?"":"disabled"} style="${s.bref?"min-height:180px":"min-height:240px;font-family:ui-monospace,Consolas,monospace;font-size:15px"}" spellcheck="false">${esc(e.tentative)}</textarea></label>
    <div class="rang"><button type="button" id="b-cor" data-a="corriger" data-v="${esc(id)}" ${ok?"":"disabled"}>${vu?"Cacher la correction":"Voir la correction"}</button><span class="petit" id="aide-cor">${ok?"":"Écris d'abord ta tentative, même incomplète."}</span></div>${vu&&ok?`<div class="pan"><p>${esc(s.attendu)}</p></div>`:""}`},
-  cles.length&&{n:"Quiz",m:10,h:serie(id,cles,"")},
-  {n:"Ta trace",m:s.minExo?15:0,h:`${s.these?`<div class="pan"><p><b>Pour ta thèse.</b> ${esc(s.these)}</p></div>`:""}<label>Ce que tu retiens, avec tes mots et sans regarder<textarea id="note" data-s="${esc(id)}" ${pret?"":"disabled"} style="min-height:180px">${esc(e.note)}</textarea></label><div class="rang"><button type="button" data-a="obsidian" data-v="${esc(id)}">Copier ma note pour Obsidian</button></div>
+  cles.length&&{n:"Quiz",m:s.bref?5:10,h:serie(id,cles,"")},
+  {n:"Ta trace",m:s.bref?5:s.minExo?15:0,h:`${s.these?`<div class="pan"><p><b>Pour ta thèse.</b> ${esc(s.these)}</p></div>`:""}<label>Ce que tu retiens, avec tes mots et sans regarder<textarea id="note" data-s="${esc(id)}" ${pret?"":"disabled"} style="min-height:180px">${esc(e.note)}</textarea></label><div class="rang"><button type="button" data-a="obsidian" data-v="${esc(id)}">Copier ma note pour Obsidian</button></div>
    ${e.fini?`<p><b>Séance terminée le ${esc(beau(e.fini))}${e.sansIA?", sans IA":""}.</b></p><div><button type="button" data-a="rouvrir" data-v="${esc(id)}">Rouvrir la séance</button></div>`:`<label class="coche"><input type="checkbox" id="sansia" ${e.sansIA?"checked":""}> J'ai fait cette séance sans IA</label>`}`}].filter(Boolean)}
 function pSeance(id){const s=trouve(id);if(!s)return `<section class="bande champ"><div class="pile"><h1>Séance introuvable</h1><div><a class="bouton" href="#programme">Voir mes formations</a></div></div></section>`;
   const e=S.seances[id]||{},E=etapes(s),i=Math.max(0,Math.min(E.length-1,vus["e:"+id]??(e.fini?0:Number(e.etape)||0))),x=E[i];
@@ -151,10 +161,10 @@ function pRevision(){if(!paquet&&pret)paquet=dues().slice(0,20).map(x=>x.s.id+"-
    <div class="rang">${dues().length&&p.length?`<button type="button" class="fort" data-a="encore">Continuer avec ${dues().length} autre${dues().length>1?"s":""}</button>`:""}<a class="bouton ${dues().length&&p.length?"":"fort"}" href="${prochaine()?"#s-"+esc(prochaine().id):"#programme"}">Ouvrir ma prochaine séance</a></div>`;
   return p.length?`<section class="bande etroit"><div class="corps"><h1>Révision</h1>${serie("revision",p,bilan)}</div></section>`:`<section class="bande champ etroit"><div class="pile"><h1>Rien à revoir aujourd'hui</h1>${bilan}</div></section>`}
 let test=null;
-const questionsTest=()=>contenu().modules.filter(m=>m.id!=="rm").flatMap(m=>m.seances.map(s=>({m,s,q:s.quiz[0]})));
+const questionsTest=()=>contenu().modules.filter(m=>m.id!=="rm"&&!m.parallele).flatMap(m=>m.seances.map(s=>({m,s,q:s.quiz[0]})));
 const testEnCours=()=>test||S.reglages.testEnCours?.rep||null;
 function pTest(){const T=questionsTest(),te=S.reglages.test,rep=testEnCours();
-  if(!rep&&te){const base=contenu().modules.filter(m=>m.id!=="rm"),ok=Object.values(te.res||{}).filter(Boolean).length;return `<section class="bande champ"><div class="pile"><h1>${ok} sur ${Object.keys(te.res||{}).length} : voilà d'où tu pars</h1><p>Test du ${esc(beau(te.date))}. Une seule question par séance : c'est une boussole, pas une note. Même « à survoler », garde l'exercice.</p><div><button type="button" data-a="refaire">Refaire le test</button></div></div></section>
+  if(!rep&&te){const base=contenu().modules.filter(m=>m.id!=="rm"&&!m.parallele),ok=Object.values(te.res||{}).filter(Boolean).length;return `<section class="bande champ"><div class="pile"><h1>${ok} sur ${Object.keys(te.res||{}).length} : voilà d'où tu pars</h1><p>Test du ${esc(beau(te.date))}. Une seule question par séance : c'est une boussole, pas une note. Même « à survoler », garde l'exercice.</p><div><button type="button" data-a="refaire">Refaire le test</button></div></div></section>
    <section class="bande"><div>${base.map(m=>{const o=m.seances.filter(s=>te.res?.[s.id]).length;return `<div class="formation"><div class="pile" style="gap:8px;align-content:start"><h2>${esc(m.nom)}</h2><div class="jauge" role="img" aria-label="${o} sur ${m.seances.length}"><i style="width:${100*o/m.seances.length}%"></i></div><p class="petit">${o} sur ${m.seances.length}</p></div><ul class="liste">${m.seances.map(s=>`<li><a href="#s-${esc(s.id)}">${esc(s.titre)}</a><span class="petit">${te.res?.[s.id]?"à survoler":"à reprendre"}</span></li>`).join("")}</ul></div>`}).join("")}</div></section>`}
   const R=rep||{},n=Object.keys(R).length,libre=T.findIndex(x=>R[x.s.id]==null),i=vus["i:test"]??(libre<0?T.length:libre),x=T[i];
   if(!n&&vus["i:test"]==null)return `<section class="bande champ etroit"><div class="pile"><h1>Test de départ</h1><p>${T.length} questions, une à la fois, sans rien chercher. Compte vingt minutes. Tu peux t'arrêter et reprendre plus tard.</p><p>« Je ne sais plus » est une bonne réponse : elle dit au programme où t'aider. Les corrigés viendront avec les séances.</p><div><button type="button" class="fort" data-a="allerTest" data-i="0" ${pret?"":"disabled"}>Commencer</button></div></div></section>`;
@@ -224,7 +234,7 @@ const remonte=()=>{scrollTo(0,0);vue.focus({preventScroll:true})};
 const champActif=()=>/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName||"")&&vue.contains(document.activeElement);
 let arendre=false;const redessine=()=>{if(champActif())arendre=true;else rendre()};
 vue.addEventListener("focusout",()=>setTimeout(()=>{if(arendre&&!champActif()){arendre=false;rendre()}},250));
-addEventListener("hashchange",()=>{vider();if(route()!=="revision")paquet=null;rendre();vue.focus({preventScroll:true})});
+addEventListener("hashchange",()=>{vider();lacher();if(route()!=="revision")paquet=null;rendre();vue.focus({preventScroll:true})});
 
 /* ---------- saisie ---------- */
 const minuteries={};
@@ -248,13 +258,21 @@ const A={
   aller:v=>$(v)?.scrollIntoView(),
   choisir:v=>{maj("reglages","general",{prochaine:v});rendre()},
   corriger:v=>{vus["c:"+v]=!vus["c:"+v];vider();rendre()},
+  micro:async(v,b)=>{if(prise){prise.rec.stop();return}
+    vider();b.disabled=true;let flux;
+    try{flux=await navigator.mediaDevices.getUserMedia({audio:true})}catch(_){b.disabled=false;avis("Le micro n'est pas accessible ici. Autorise-le dans le navigateur, ou utilise le dictaphone de ton téléphone.");return}
+    if(route()!=="s-"+v){flux.getTracks().forEach(t=>t.stop());return}
+    const rec=new MediaRecorder(flux),bouts=[],debut=Date.now();avis("");
+    rec.ondataavailable=e=>bouts.push(e.data);
+    rec.onstop=()=>{clearInterval(prise?.h);prise=null;flux.getTracks().forEach(t=>t.stop());const k="a:"+v;if(vus[k])URL.revokeObjectURL(vus[k].url);vus[k]={url:URL.createObjectURL(new Blob(bouts,{type:rec.mimeType})),sec:Math.max(1,(Date.now()-debut)/1000)};vider();rendre();$("b-micro")?.focus({preventScroll:true})};
+    prise={id:v,rec,flux,h:setInterval(()=>{const t=$("t-micro");if(t)t.textContent=mmss((Date.now()-debut)/1000)},500)};rec.start();rendre();$("b-micro")?.focus({preventScroll:true})},
   terminer:v=>{vider();const s=$("sansia").checked;maj("seances",v,{fini:jour(),sansIA:s,etape:0});delete vus["e:"+v];location.hash="#semaine"},
   rouvrir:v=>{maj("seances",v,{fini:null});rendre()},
   obsidian:(v,b)=>{vider();const s=trouve(v),e=S.seances[v]||{};copier(`# ${s.titre}\n\n${e.note||""}\n${e.tentative?`\n## ${tr("Ma tentative")}\n\n\`\`\`\n${e.tentative}\n\`\`\`\n`:""}`,b,"Note copiée")},
   rep:(v,b)=>{if(!pret&&!sansBase)return;const i=+b.dataset.i,n=b.dataset.n;vus["q:"+v]=i;vus["i:"+n]=[...(n==="revision"?paquet:trouve(n).quiz.map((_,k)=>n+"-"+k))].indexOf(v);noter(v,i===0);rendre();$("b-suite")?.focus({preventScroll:true});$("b-suite")?.scrollIntoView({block:"nearest"})},
   questionSuivante:(v,b)=>{vus["i:"+v]=+b.dataset.i;rendre();remonte()},
   encore:()=>{paquet.forEach(k=>delete vus["q:"+k]);paquet=null;delete vus["i:revision"];rendre();remonte()},
-  etape:(v,b)=>{vider();const i=+b.dataset.i;vus["e:"+v]=i;if(pret&&!fini(v)&&(S.seances[v]?.etape||0)!==i)maj("seances",v,{etape:i});rendre();remonte()},
+  etape:(v,b)=>{vider();lacher();const i=+b.dataset.i;vus["e:"+v]=i;if(pret&&!fini(v)&&(S.seances[v]?.etape||0)!==i)maj("seances",v,{etape:i});rendre();remonte()},
   allerTest:(_,b)=>{vus["i:test"]=+b.dataset.i;rendre();remonte()},
   reptest:(v,b)=>{test={...(testEnCours()||{}),[v]:+b.dataset.i};if(pret)ecrire("reglages","testEnCours",{rep:test});const T=questionsTest(),i=T.findIndex(x=>x.s.id===v);vus["i:test"]=i;rendre();
     setTimeout(()=>{if(route()==="test"&&vus["i:test"]===i){vus["i:test"]=i+1;rendre();remonte()}},260)},

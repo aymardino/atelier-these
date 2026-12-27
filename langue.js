@@ -43,7 +43,7 @@ window.Langue = (() => {
     'À lire ensuite': 'Read next', 'En retard :': 'Overdue:', 'À rendre le {} :': 'Due back on {}:', 'Voir toutes les lectures': 'See all reading',
 
     // formations
-    'Huit formations écrites pour ta thèse, à suivre dans l\'ordre ou non : rien n\'est verrouillé. Elles ne donnent pas de certificat. Pour cela, passe par la page': 'Eight programmes written for your thesis, to follow in order or not: nothing is locked. They do not give a certificate. For that, go to the page',
+    'Des formations écrites pour ta thèse, à suivre dans l\'ordre ou non : rien n\'est verrouillé. Elles ne donnent pas de certificat. Pour cela, passe par la page': 'Programmes written for your thesis, to follow in order or not: nothing is locked. They do not give a certificate. For that, go to the page',
     '{} sur {} terminée, {} au total': '{} of {} done, {} in total', '{} sur {} terminées, {} au total': '{} of {} done, {} in total', '{} sur {} terminée': '{} of {} done', '{} sur {} terminées': '{} of {} done',
     'Supprimer cette formation': 'Delete this programme', 'terminée': 'done', 'prochaine': 'next', 'à survoler d\'après le test': 'skim, according to the test', 'à reprendre d\'après le test': 'work on it, according to the test',
     'Titre de la nouvelle séance': 'Title of the new session', 'Titre d\'une nouvelle séance': 'Title of a new session', 'Ajouter la séance': 'Add the session',
@@ -66,6 +66,12 @@ window.Langue = (() => {
     'Pour ta thèse.': 'For your thesis.', 'Ce que tu retiens, avec tes mots et sans regarder': 'What you remember, in your own words and without looking', 'Copier ma note pour Obsidian': 'Copy my note for Obsidian', 'Note copiée': 'Note copied',
     'Séance terminée le {}.': 'Session done on {}.', 'Séance terminée le {}, sans IA.': 'Session done on {}, without AI.', 'Rouvrir la séance': 'Reopen the session', 'J\'ai fait cette séance sans IA': 'I did this session without AI',
     'Retour': 'Back', 'Continuer : {}': 'Continue: {}', 'En faire ma prochaine séance': 'Make this my next session', 'Revenir à l\'accueil': 'Back to this week', 'Terminer la séance': 'Finish the session', 'Ma tentative': 'My attempt',
+
+    // oral
+    'À l\'oral, un peu chaque semaine': 'Speaking, a little every week', '{}, environ {}. {}': '{}, about {}. {}', 'Ouvrir la séance d\'oral': 'Open the speaking session', 'À suivre en parallèle des autres, une séance courte à la fois.': 'To follow alongside the others, one short session at a time.',
+    'Ce que tu as entendu': 'What you heard', 'M\'enregistrer': 'Record myself', 'Arrêter': 'Stop', 'Recommencer l\'enregistrement': 'Record again', 'Durée visée : {} min': 'Target length: {} min',
+    'Tu as lu {} mots en {}, soit {} mots par minute.': 'You read {} words in {}, that is {} words per minute.', 'Durée : {}. Compte les mots d\'une minute pour connaître ton débit.': 'Length: {}. Count the words in one minute to know your rate.',
+    'L\'enregistrement reste sur cette page et disparaît quand tu la fermes.': 'The recording stays on this page and disappears when you close it.', 'Le micro n\'est pas accessible ici. Autorise-le dans le navigateur, ou utilise le dictaphone de ton téléphone.': 'The microphone is not available here. Allow it in the browser, or use your phone\'s voice recorder.',
 
     // révision et test
     'Rien à revoir aujourd\'hui': 'Nothing to review today', 'Ton paquet est vide. Il se remplit quand tu réponds au quiz d\'une séance.': 'Your deck is empty. It fills up when you answer a session quiz.',

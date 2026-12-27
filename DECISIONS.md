@@ -16,3 +16,5 @@
 | B12 | Le test de départ s'enregistre à chaque réponse | On peut s'arrêter et reprendre, même sur un autre appareil | Aucun |
 | B13 | Tout existe en français et en anglais, avec un bouton EN / FR dans l'en-tête. L'app s'ouvre en anglais | Les notions ont été apprises en anglais, et les articles sont en anglais. Garder le français permet de comparer les deux mots | Chaque nouveau contenu doit être écrit deux fois |
 | B14 | L'anglais recouvre le français par identifiant, sans le remplacer | La progression, les révisions et l'ordre des réponses restent les mêmes quand on change de langue | Un texte pas encore traduit s'affiche en français |
+| B15 | Les formations d'oral se suivent en parallèle, avec des séances d'environ une heure | On progresse à l'oral en pratiquant souvent, pas en une fois | Elles ne sont pas comptées dans le test de départ |
+| B16 | L'app enregistre la voix pour la réécoute, sans la garder ni l'envoyer | S'entendre est le premier exercice. Un enregistrement de sa voix n'a rien à faire dans un dépôt | Il faut noter ce qu'on a entendu avant de quitter la page |

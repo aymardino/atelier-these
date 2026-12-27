@@ -1,5 +1,5 @@
 /* Garde l'app utilisable hors ligne. Les données ne passent jamais par ici : stockage.js s'en occupe. */
-const CACHE = 'atelier-3';
+const CACHE = 'atelier-4';
 const FICHIERS = ['./', 'index.html', 'style.css', 'polices.css', 'apparence.js', 'langue.js', 'app.js', 'stockage.js', 'fusion.js', 'manifest.webmanifest', 'icones/icone.svg',
   'fonts/barlow-latin-400-normal.woff2', 'fonts/barlow-latin-500-normal.woff2', 'fonts/barlow-latin-600-normal.woff2'];
 
